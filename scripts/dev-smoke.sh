@@ -26,6 +26,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 DEV_PID=""
+# How long each server gets to answer. The script's own knob, not application
+# configuration: a cold CI runner compiles the workspace packages, a Nest build
+# and a Next dev server from nothing, and 120s is a local number.
+WAIT_SECONDS="${WAIT_SECONDS:-120}"
 LOG=/tmp/lms-dev-smoke.log
 
 # The seeded course. Its slug is stable, unlike the cuid primary keys, so the
@@ -86,7 +90,8 @@ DEV_PID=$!
 # useful than a timeout that says nothing. The body is asserted below.
 wait_for() {
   local url="$1" name="$2" mode="${3:-ok}"
-  for _ in $(seq 1 120); do
+  local i
+  for ((i = 0; i < WAIT_SECONDS; i++)); do
     if [[ "$mode" == "any" ]]; then
       curl -s -o /dev/null "$url" && return 0
     elif curl -sf "$url" >/dev/null 2>&1; then
@@ -101,7 +106,7 @@ wait_for() {
     fi
     sleep 1
   done
-  echo "${name} never came up at ${url}. Log:" >&2
+  echo "${name} never came up at ${url} within ${WAIT_SECONDS}s. Log:" >&2
   tail -40 "$LOG" >&2
   return 1
 }

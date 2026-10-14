@@ -16,8 +16,8 @@
     "test:e2e": "turbo run test:e2e",
     "db:generate": "pnpm --filter @lms/db generate",
     "db:migrate": "pnpm --filter @lms/db migrate:dev",
-    "db:deploy": "pnpm --filter @lms/db migrate:deploy",
-    "db:seed": "pnpm --filter @lms/db seed",
+    "db:deploy": "turbo run migrate:deploy --filter=@lms/db",
+    "db:seed": "turbo run seed --filter=@lms/db",
     "format": "prettier --write \"**/*.{ts,tsx,js,cjs,mjs,json,md}\"",
     "scan:secrets": "gitleaks detect --no-banner --redact --config .gitleaks.toml",
     "prepare": "node scripts/install-hooks.mjs"
