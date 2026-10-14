@@ -355,12 +355,3 @@ Chosen so this stack coexists with the other projects in the portfolio.
 | Mailhog | 1028 (SMTP), 8028 (UI) |
 | API | 4000 |
 | Web | 3000 |
-
----
-
-## Not deployed
-
-This repository is published to GitHub and hosted nowhere. `docker compose up`
-plus `pnpm dev` gives a working stack in one command, CI builds all three images
-on every push, and the health check is exercised by the test suite. A repo that
-clones and runs is the signal; a URL was never the point.
