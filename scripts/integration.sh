@@ -122,4 +122,7 @@ if ! curl -sf "${API_BASE_URL}/health" >/dev/null 2>&1; then
 fi
 
 echo "==> Running the integration suite"
+# The seed's slide renderer, measured on a real frame (too slow for the gate).
+SEED_RENDER=1 pnpm --filter @lms/db exec vitest run prisma/seed-video.test.ts
+
 pnpm --filter @lms/api run test:integration -- "$@"

@@ -3,9 +3,9 @@
  *
  * The hard part of seeding this project is video. A repo must not contain
  * binaries, and a course with no media cannot demonstrate the one thing this
- * project is about. So the seed **generates** its source clips with ffmpeg's
- * `testsrc2` and `sine` synthetic sources, then runs them through the real
- * transcode pipeline: the same ladder, the same AES-128 encryption, the same
+ * project is about. So the seed **generates** its source clips with ffmpeg: a
+ * lecture title slide per lesson (`seed-video.ts`) over a `sine` audio track,
+ * then runs them through the real transcode pipeline: the same ladder, the same AES-128 encryption, the same
  * playlists the instructor upload path produces.
  *
  * Consequences worth knowing:
@@ -18,9 +18,10 @@
  * stable, and `pruneStrayData` removes what the E2E suite leaves behind, so the
  * lane is repeatable rather than passing once against a fresh database.
  */
-import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { randomBytes, scryptSync } from 'node:crypto';
 import {
   isAvailable,
@@ -30,6 +31,7 @@ import {
   type RenditionResult,
 } from '@lms/media';
 import { PrismaClient, type Prisma } from '../generated/client';
+import { eyebrowFor, slideArgs, writeSlideText } from './seed-video';
 
 const prisma = new PrismaClient();
 
@@ -90,7 +92,7 @@ interface SeedLesson {
   isPreview?: boolean;
   /** Seconds of synthetic video to generate. Kept short so seeding is fast. */
   seconds?: number;
-  /** Which testsrc2 pattern, so the renditions are visually distinguishable. */
+  /** Shifts the audio tone, so an ear can tell the lessons apart in the demo. */
   hue?: number;
 }
 
@@ -278,10 +280,13 @@ async function main(): Promise<void> {
   }
 
   console.log('==> Video (generated, then transcoded through the real pipeline)');
-  for (const moduleSpec of COURSE.modules) {
+  for (const [moduleIndex, moduleSpec] of COURSE.modules.entries()) {
     for (const lessonSpec of moduleSpec.lessons) {
       if (lessonSpec.kind !== 'VIDEO') continue;
-      await seedVideo(config, lessonIds.get(lessonSpec.key)!, lessonSpec);
+      await seedVideo(config, lessonIds.get(lessonSpec.key)!, lessonSpec, {
+        eyebrow: eyebrowFor(moduleIndex, moduleSpec.title),
+        course: COURSE.title,
+      });
     }
   }
 
@@ -406,7 +411,25 @@ async function upsertQuiz(
  * `rm -rf var/media` leave every lesson pointing at nothing, and a file check
  * alone would miss a wiped database.
  */
-async function seedVideo(config: MediaConfig, lessonId: string, spec: SeedLesson): Promise<void> {
+/**
+ * Bumped whenever `generateSource` draws something different. Written beside the
+ * transcoded ladder, so an asset made by an older generator (the `testsrc2` test
+ * card) is regenerated instead of skipped as "already transcoded".
+ */
+const SOURCE_VERSION = 'title-slide-v1';
+const SOURCE_MARKER = 'seed-source.txt';
+
+interface SlideContext {
+  eyebrow: string;
+  course: string;
+}
+
+async function seedVideo(
+  config: MediaConfig,
+  lessonId: string,
+  spec: SeedLesson,
+  slide: SlideContext,
+): Promise<void> {
   const existing = await prisma.videoAsset.findUnique({
     where: { lessonId },
     select: { id: true, status: true, outputDir: true },
@@ -415,7 +438,8 @@ async function seedVideo(config: MediaConfig, lessonId: string, spec: SeedLesson
   if (
     existing?.status === 'READY' &&
     existing.outputDir &&
-    existsSync(join(config.root, existing.outputDir, 'master.m3u8'))
+    existsSync(join(config.root, existing.outputDir, 'master.m3u8')) &&
+    readMarker(join(config.root, existing.outputDir, SOURCE_MARKER)) === SOURCE_VERSION
   ) {
     console.log(`   - ${spec.title}: already transcoded, skipping`);
     return;
@@ -437,7 +461,7 @@ async function seedVideo(config: MediaConfig, lessonId: string, spec: SeedLesson
   await mkdir(join(config.root, 'sources', asset.id), { recursive: true });
 
   console.log(`   - ${spec.title}: generating ${spec.seconds}s of source`);
-  await generateSource(config, sourceAbsolute, spec);
+  await generateSource(config, sourceAbsolute, spec, slide);
 
   console.log(`   - ${spec.title}: transcoding`);
   const result = await transcode({
@@ -462,6 +486,8 @@ async function seedVideo(config: MediaConfig, lessonId: string, spec: SeedLesson
     },
   });
 
+  await writeFile(join(config.root, result.outputDir, SOURCE_MARKER), SOURCE_VERSION);
+
   // A DONE job so the instructor dashboard and /health have realistic history
   // rather than an asset that appeared with no work behind it.
   await prisma.transcodeJob.create({
@@ -484,13 +510,31 @@ export function toRenditionJson(renditions: RenditionResult[]): Prisma.InputJson
   }));
 }
 
+function readMarker(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Synthesise a source clip with ffmpeg's built-in generators.
- *
- * `testsrc2` produces a moving pattern with a burnt-in timecode, which is
- * exactly what a demo of seek-resistant progress tracking needs: the frame
- * itself shows where you are. `sine` gives a real audio track, so the pipeline
- * exercises the audio branch rather than the `-an` shortcut.
+ * The bold serif for the slide title, as a file: fontconfig's `serif:bold`
+ * pattern cannot be passed to drawtext inline. Null when `fc-match` is missing,
+ * and drawtext then falls back to fontconfig's default serif.
+ */
+function titleFontFile(): string | null {
+  try {
+    const path = execFileSync('fc-match', ['-f', '%{file}', 'serif:bold'], { encoding: 'utf8' }).trim();
+    return path && existsSync(path) && /^[A-Za-z0-9/._-]+$/.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Render a lesson's source clip: a title slide with a running clock and a
+ * progress bar (see `seed-video.ts`), over a quiet tone per lesson.
  *
  * 720p at 30fps so all three rungs of the ladder apply.
  */
@@ -498,42 +542,26 @@ async function generateSource(
   config: MediaConfig,
   outputPath: string,
   spec: SeedLesson,
+  slide: SlideContext,
 ): Promise<void> {
   const { runOrThrow } = await import('@lms/media');
   const seconds = spec.seconds ?? 20;
   await rm(outputPath, { force: true });
+  const files = await writeSlideText(dirname(outputPath), {
+    eyebrow: slide.eyebrow,
+    title: spec.title,
+    course: slide.course,
+    seconds,
+  });
   await runOrThrow(
     config.ffmpegPath,
-    [
-      '-nostdin',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      `testsrc2=size=1280x720:rate=30:duration=${seconds}`,
-      '-f',
-      'lavfi',
-      // A different tone per lesson, so an ear can tell them apart in the demo.
-      '-i',
-      `sine=frequency=${220 + (spec.hue ?? 0)}:duration=${seconds}`,
-      '-vf',
-      `hue=h=${spec.hue ?? 0}`,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      // The source only has to be decodable; the ladder is what gets tuned.
-      '-crf',
-      '30',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '128k',
-      '-shortest',
+    slideArgs({
+      seconds,
+      toneHz: 220 + (spec.hue ?? 0),
+      files,
+      titleFont: titleFontFile(),
       outputPath,
-    ],
+    }),
     { timeoutMs: 120_000 },
   );
 }

@@ -131,9 +131,14 @@ pnpm dev            # web :3000, api :4000, worker
 ```
 
 **ffmpeg is required.** `sudo apt install ffmpeg` / `brew install ffmpeg`, or
-point `FFMPEG_PATH` and `FFPROBE_PATH` at an existing build. The seed synthesises
-its own source clips with `testsrc2` and `sine`, so no video file is ever
-committed to the repo.
+point `FFMPEG_PATH` and `FFPROBE_PATH` at an existing build. The seed renders
+its own source clips, so no video file is ever committed to the repo: each lesson
+is a title slide (module, lesson title, course) with a burnt-in clock and a
+progress bar, over a quiet tone (`packages/db/prisma/seed-video.ts`). The clock
+keeps the frame honest about where you are, which is what a demo of
+seek-resistant progress tracking needs. The text is drawn with `drawtext`, which
+the Debian/Ubuntu and Homebrew ffmpeg builds include; `fc-match` picks the bold
+serif for the title when fontconfig is present.
 
 Sign in as:
 

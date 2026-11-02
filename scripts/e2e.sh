@@ -36,6 +36,18 @@ if [[ -f .env ]]; then
   set +a
 fi
 
+# E2E_API_PORT / E2E_WEB_PORT move the lane off 4000/3000 when another stack
+# holds them. They win over .env (sourced above), and every URL naming those
+# ports is re-derived from them, AUTH_URL included: a stale one sends the
+# sign-in redirect to the other stack.
+if [[ -n "${E2E_API_PORT:-}" ]]; then
+  export API_PORT="$E2E_API_PORT" API_BASE_URL="http://localhost:${E2E_API_PORT}"
+fi
+if [[ -n "${E2E_WEB_PORT:-}" ]]; then
+  export WEB_PORT="$E2E_WEB_PORT" APP_BASE_URL="http://localhost:${E2E_WEB_PORT}"
+  export AUTH_URL="$APP_BASE_URL"
+fi
+
 export DATABASE_URL="${DATABASE_URL:-postgresql://lms:lms@localhost:5435/lms?schema=public}"
 export DIRECT_DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6382}"

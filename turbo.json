@@ -18,6 +18,9 @@
   // credentials, operational tuning. Changing one of these must not force a
   // rebuild, but the process must still see it.
   "globalPassThroughEnv": [
+    // A test-run switch, not configuration: scripts/integration.sh sets it to run
+    // the seed's real-render test (packages/db/prisma/seed-video.test.ts).
+    "SEED_RENDER",
     "API_PORT",
     "APP_BASE_URL",
     "APP_VERSION",
