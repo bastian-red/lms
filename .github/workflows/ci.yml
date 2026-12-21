@@ -30,7 +30,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           # Without this every run re-downloads the whole dependency tree.
           cache: pnpm
       - run: pnpm install --frozen-lockfile
@@ -71,7 +71,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       # ubuntu-latest moved to 24.04, which does not ship ffmpeg the way 22.04
       # did. Installing it explicitly is the only way this stays pinned to
@@ -128,7 +128,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       # The seed transcodes the demo videos for real, so this lane needs the
       # same ffmpeg the integration lane does.
@@ -181,7 +181,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       # The seed transcodes the demo videos, and /health reports degraded without
       # a working ffmpeg. dev-smoke.sh tolerates a missing binary, but a lane
