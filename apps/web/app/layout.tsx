@@ -2,7 +2,7 @@ import './globals.css';
 import './learn.css';
 import './console.css';
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Sans, JetBrains_Mono, Source_Serif_4 } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 
 /**
@@ -11,8 +11,6 @@ import type { ReactNode } from 'react';
  * Source Serif 4 sets lesson prose and headings. A student on this page is
  * reading continuously for twenty minutes, and a serif with real optical sizing
  * is measurably easier to stay in than a grotesque tuned for interface labels.
- * It is a variable font, so `axes: ['opsz']` gives the same face a different
- * shape at 17px and at 52px.
  *
  * IBM Plex Sans does the interface: nav, buttons, form labels, and every word
  * in the console. Neutral on purpose — it should not be noticed.
@@ -22,29 +20,50 @@ import type { ReactNode } from 'react';
  * column headers. Proportional digits do not line up in a column, and lining up
  * is the entire job.
  *
- * All three are self-hosted by next/font at build time, so no runtime request
- * leaves for a font CDN.
+ * The Source Serif file carries both the weight and the optical-size axes, which
+ * is what gives the same face a different shape at 17px and at 52px.
+ *
+ * The faces are self-hosted latin-subset woff2 files, committed in
+ * `app/fonts/<Face>/` beside their SIL Open Font License. `next/font/google`
+ * downloads them during `next build` instead, and CI failed on that fetch
+ * intermittently: a build that depends on a third party is not reproducible.
+ * `lib/identity.test.ts` and `web/scripts/identity-distinct.mjs` read the face
+ * names from the single-quoted `./fonts/<Face>/` paths below, so keep that shape.
  */
-const display = Source_Serif_4({
-  subsets: ['latin'],
-  // No `weight`: passing one makes next/font emit static instances and `axes`
-  // is rejected for those. Omitting it ships the variable face, so the weight
-  // axis stays continuous and the optical-size axis comes along with it.
-  axes: ['opsz'],
+const display = localFont({
+  src: [
+    {
+      path: './fonts/Source_Serif_4/source-serif-4-latin-opsz-normal.woff2',
+      weight: '200 900',
+      style: 'normal',
+    },
+  ],
+  display: 'swap',
   variable: '--font-display',
-  display: 'swap',
+  // A serif, so its metric-matched fallback is one too.
+  adjustFontFallback: 'Times New Roman',
 });
-const ui = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const ui = localFont({
+  src: [
+    {
+      path: './fonts/IBM_Plex_Sans/ibm-plex-sans-latin-wght-normal.woff2',
+      weight: '100 700',
+      style: 'normal',
+    },
+  ],
+  display: 'swap',
   variable: '--font-ui',
-  display: 'swap',
 });
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-mono',
+const mono = localFont({
+  src: [
+    {
+      path: './fonts/JetBrains_Mono/jetbrains-mono-latin-wght-normal.woff2',
+      weight: '100 800',
+      style: 'normal',
+    },
+  ],
   display: 'swap',
+  variable: '--font-mono',
 });
 
 export const metadata: Metadata = {
