@@ -76,35 +76,37 @@ export default async function AdminPage() {
       </div>
 
       <h2>Users</h2>
-      <table className="table" data-testid="admin-users">
-        <thead>
-          <tr>
-            <th>Email</th>
-            <th>Name</th>
-            <th>Role</th>
-            <th className="num">Enrolled</th>
-            <th className="num">Teaching</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => (
-            <tr key={user.id} data-testid={`user-${user.email}`}>
-              <td className="mono">{user.email}</td>
-              <td>{user.name ?? '—'}</td>
-              <td>
-                <RoleControls
-                  userId={user.id}
-                  role={user.role}
-                  isSelf={user.id === session.user.id}
-                  userLabel={user.email}
-                />
-              </td>
-              <td className="num">{user._count.enrollments}</td>
-              <td className="num">{user._count.courses}</td>
+      <div className="table-wrap">
+        <table className="table" data-testid="admin-users">
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Name</th>
+              <th>Role</th>
+              <th className="num">Enrolled</th>
+              <th className="num">Teaching</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {users.map((user) => (
+              <tr key={user.id} data-testid={`user-${user.email}`}>
+                <td className="mono">{user.email}</td>
+                <td>{user.name ?? '—'}</td>
+                <td>
+                  <RoleControls
+                    userId={user.id}
+                    role={user.role}
+                    isSelf={user.id === session.user.id}
+                    userLabel={user.email}
+                  />
+                </td>
+                <td className="num">{user._count.enrollments}</td>
+                <td className="num">{user._count.courses}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </main>
   );
 }

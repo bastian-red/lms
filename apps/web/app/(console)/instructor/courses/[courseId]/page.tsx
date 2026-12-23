@@ -67,11 +67,7 @@ interface RosterRow {
   certificateSerial: string | null;
 }
 
-export default async function InstructorCoursePage({
-  params,
-}: {
-  params: { courseId: string };
-}) {
+export default async function InstructorCoursePage({ params }: { params: { courseId: string } }) {
   const session = await auth();
   if (!session?.user) redirect('/login');
   if (session.user.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') redirect('/');
@@ -119,46 +115,48 @@ export default async function InstructorCoursePage({
       {roster.length === 0 ? (
         <p className="empty">Nobody is enrolled yet</p>
       ) : (
-        <table className="table" data-testid="roster">
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Status</th>
-              <th className="num">Progress</th>
-              <th>Certificate</th>
-              <th>Access</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roster.map((row) => (
-              <tr
-                key={row.id}
-                data-testid={`roster-${row.student.email}`}
-                data-enrollment-id={row.id}
-              >
-                <td>
-                  {row.student.name ?? row.student.email}
-                  <br />
-                  <span className="mono muted">{row.student.email}</span>
-                </td>
-                <td>
-                  <span className={`badge badge-${row.status.toLowerCase()}`}>{row.status}</span>
-                </td>
-                <td className="num">
-                  {row.completedLessons}/{row.lessonCount}
-                </td>
-                <td className="mono">{row.certificateSerial ?? '—'}</td>
-                <td>
-                  <RosterControls
-                    enrollmentId={row.id}
-                    courseId={course.id}
-                    status={row.status}
-                  />
-                </td>
+        <div className="table-wrap">
+          <table className="table" data-testid="roster">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Status</th>
+                <th className="num">Progress</th>
+                <th>Certificate</th>
+                <th>Access</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {roster.map((row) => (
+                <tr
+                  key={row.id}
+                  data-testid={`roster-${row.student.email}`}
+                  data-enrollment-id={row.id}
+                >
+                  <td>
+                    {row.student.name ?? row.student.email}
+                    <br />
+                    <span className="mono muted">{row.student.email}</span>
+                  </td>
+                  <td>
+                    <span className={`badge badge-${row.status.toLowerCase()}`}>{row.status}</span>
+                  </td>
+                  <td className="num">
+                    {row.completedLessons}/{row.lessonCount}
+                  </td>
+                  <td className="mono">{row.certificateSerial ?? '—'}</td>
+                  <td>
+                    <RosterControls
+                      enrollmentId={row.id}
+                      courseId={course.id}
+                      status={row.status}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );

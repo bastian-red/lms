@@ -570,7 +570,10 @@ textarea:focus-visible {
    Tables
    ========================================================================== */
 
+/* Positioned, so screen-reader-only text inside (absolutely positioned) scrolls with
+   the content instead of escaping the box and widening the page on a phone. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 table {

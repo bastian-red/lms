@@ -41,32 +41,34 @@ export default async function InstructorPage() {
       {courses.length === 0 ? (
         <p className="empty">No courses yet</p>
       ) : (
-        <table className="table" data-testid="instructor-courses">
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Status</th>
-              <th className="num">Lessons</th>
-              <th className="num">Students</th>
-            </tr>
-          </thead>
-          <tbody>
-            {courses.map((course) => (
-              <tr key={course.id}>
-                <td>
-                  <Link href={`/instructor/courses/${course.id}`}>{course.title}</Link>
-                </td>
-                <td>
-                  <span className={`badge badge-${course.status.toLowerCase()}`}>
-                    {course.status}
-                  </span>
-                </td>
-                <td className="num">{course.lessonCount}</td>
-                <td className="num">{course.enrolledCount}</td>
+        <div className="table-wrap">
+          <table className="table" data-testid="instructor-courses">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Status</th>
+                <th className="num">Lessons</th>
+                <th className="num">Students</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {courses.map((course) => (
+                <tr key={course.id}>
+                  <td>
+                    <Link href={`/instructor/courses/${course.id}`}>{course.title}</Link>
+                  </td>
+                  <td>
+                    <span className={`badge badge-${course.status.toLowerCase()}`}>
+                      {course.status}
+                    </span>
+                  </td>
+                  <td className="num">{course.lessonCount}</td>
+                  <td className="num">{course.enrolledCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );
