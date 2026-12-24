@@ -18,6 +18,7 @@
  * stable, and `pruneStrayData` removes what the E2E suite leaves behind, so the
  * lane is repeatable rather than passing once against a fresh database.
  */
+import './load-env';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -30,10 +31,10 @@ import {
   type MediaConfig,
   type RenditionResult,
 } from '@lms/media';
-import { PrismaClient, type Prisma } from '../generated/client';
+import { getPrisma, type Prisma } from '../src';
 import { eyebrowFor, slideArgs, writeSlideText } from './seed-video';
 
-const prisma = new PrismaClient();
+const prisma = getPrisma();
 
 /** Same format as the API's `hashPassword`. Duplicated rather than imported to
  * keep the seed free of a dependency on apps/api, which is a leaf, not a lib. */

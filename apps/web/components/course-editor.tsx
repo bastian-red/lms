@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useFormState } from 'react-dom';
+import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   addLessonAction,
@@ -9,6 +8,7 @@ import {
   setCourseStatusAction,
   type ActionState,
 } from '../app/(console)/instructor/actions';
+import { keepFields } from '../lib/submit-form';
 import { SubmitButton } from './submit-button';
 import { VideoUpload } from './video-upload';
 
@@ -45,8 +45,8 @@ export function CourseEditor({
   token: string;
 }) {
   const router = useRouter();
-  const [moduleState, addModule] = useFormState<ActionState, FormData>(addModuleAction, {});
-  const [lessonState, addLesson] = useFormState<ActionState, FormData>(addLessonAction, {});
+  const [moduleState, addModule] = useActionState<ActionState, FormData>(addModuleAction, {});
+  const [lessonState, addLesson] = useActionState<ActionState, FormData>(addLessonAction, {});
   const [busy, setBusy] = useState(false);
 
   const setStatus = (status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'): void => {
@@ -135,7 +135,11 @@ export function CourseEditor({
               </div>
             ))}
 
-            <form action={addLesson} className="editor-lesson">
+            <form
+              action={addLesson}
+              onSubmit={keepFields(addLesson)}
+              className="editor-lesson"
+            >
               <input type="hidden" name="courseId" value={course.id} />
               <input type="hidden" name="moduleId" value={module.id} />
               <label>
@@ -160,7 +164,7 @@ export function CourseEditor({
         ))}
       </div>
 
-      <form action={addModule} className="card mt-4">
+      <form action={addModule} onSubmit={keepFields(addModule)} className="card mt-4">
         <input type="hidden" name="courseId" value={course.id} />
         <label>
           New module

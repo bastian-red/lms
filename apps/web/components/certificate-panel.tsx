@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useFormState } from 'react-dom';
+import { useActionState } from 'react';
 import { requestCertificateAction, type CertificateState } from '../app/actions';
 import { SubmitButton } from './submit-button';
 
@@ -19,7 +19,7 @@ export function CertificatePanel({
   courseId: string;
   existingSerial: string | null;
 }) {
-  const [state, action] = useFormState<CertificateState, FormData>(
+  const [state, action] = useActionState<CertificateState, FormData>(
     requestCertificateAction,
     existingSerial ? { serial: existingSerial } : {},
   );

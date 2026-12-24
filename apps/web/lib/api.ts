@@ -51,7 +51,7 @@ export async function publicApiFetch<T>(path: string, init: RequestInit = {}): P
  * Cached public call, for catalogue reads that feed ISR pages.
  *
  * Tagged so publishing a course can invalidate exactly the affected pages with
- * `revalidateTag`, rather than waiting out a fixed window or rebuilding
+ * `updateTag`, rather than waiting out a fixed window or rebuilding
  * everything.
  */
 export async function cachedApiFetch<T>(

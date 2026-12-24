@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../../../lib/api';
 
@@ -77,7 +77,7 @@ export async function setCourseStatusAction(
   });
   // The public catalogue is cached with this tag, so publishing shows up
   // immediately rather than after the revalidation window.
-  revalidateTag('courses');
+  updateTag('courses');
   revalidatePath(`/instructor/courses/${courseId}`);
 }
 

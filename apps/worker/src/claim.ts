@@ -31,8 +31,8 @@ export interface ClaimedJob {
   sourcePath: string;
   lessonId: string;
   /** Existing content key, when this is a re-transcode of the same asset. */
-  encryptionKey: Buffer | null;
-  encryptionIv: Buffer | null;
+  encryptionKey: Buffer<ArrayBuffer> | null;
+  encryptionIv: Buffer<ArrayBuffer> | null;
 }
 
 /**

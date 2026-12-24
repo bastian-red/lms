@@ -67,15 +67,20 @@ interface RosterRow {
   certificateSerial: string | null;
 }
 
-export default async function InstructorCoursePage({ params }: { params: { courseId: string } }) {
+export default async function InstructorCoursePage({
+  params,
+}: {
+  params: Promise<{ courseId: string }>;
+}) {
+  const { courseId } = await params;
   const session = await auth();
   if (!session?.user) redirect('/login');
   if (session.user.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') redirect('/');
 
   const [course, analytics, roster, token] = await Promise.all([
-    apiFetch<EditableCourse>(`/instructor/courses/${params.courseId}`),
-    apiFetch<Analytics>(`/instructor/courses/${params.courseId}/analytics`),
-    apiFetch<RosterRow[]>(`/instructor/courses/${params.courseId}/roster`),
+    apiFetch<EditableCourse>(`/instructor/courses/${courseId}`),
+    apiFetch<Analytics>(`/instructor/courses/${courseId}/analytics`),
+    apiFetch<RosterRow[]>(`/instructor/courses/${courseId}/roster`),
     browserToken(),
   ]);
 

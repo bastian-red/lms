@@ -1,16 +1,17 @@
 'use client';
 
-import { useFormState } from 'react-dom';
+import { useActionState } from 'react';
 import { createCourseAction, type ActionState } from '../app/(console)/instructor/actions';
+import { keepFields } from '../lib/submit-form';
 import { SubmitButton } from './submit-button';
 
 export function CreateCourseForm() {
-  const [state, action] = useFormState<ActionState, FormData>(createCourseAction, {});
+  const [state, action] = useActionState<ActionState, FormData>(createCourseAction, {});
 
   return (
     <details className="card" data-testid="create-course">
       <summary className="mono">New course</summary>
-      <form action={action}>
+      <form action={action} onSubmit={keepFields(action)}>
         {state.error ? <p className="notice">{state.error}</p> : null}
         <label>
           Title

@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('cachedApiFetch', () => {
-  it('tags the fetch so revalidateTag can invalidate exactly it', async () => {
+  it('tags the fetch so updateTag can invalidate exactly it', async () => {
     const spy = mockFetch({ json: async () => [{ id: 'c1' }] });
 
     await cachedApiFetch('/courses', ['courses']);

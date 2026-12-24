@@ -3,25 +3,17 @@
 // fractional seconds and rounding them would drift the completion threshold).
 
 generator client {
-  provider = "prisma-client-js"
-  // Generated into the package rather than into node_modules/.prisma.
-  //
-  // The default location lives inside pnpm's content-addressed store, which
-  // means a production install in a Docker image (or `pnpm deploy --prod`)
-  // rebuilds node_modules and silently drops the generated client. Emitting it
-  // here makes it an ordinary file in the package that gets copied like any
-  // other build output.
-  output   = "../generated/client"
+  provider     = "prisma-client"
+  // TypeScript inside src/, so the package build compiles it like its own code and
+  // a production install (`pnpm deploy --prod`) copies it with the rest of dist/.
+  output       = "../src/generated"
+  moduleFormat = "cjs"
 }
 
+// The connection lives outside the schema: prisma.config.ts for migrations and
+// `prismaOptions()` in src/index.ts for the apps.
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  // Migrations cannot run through a transaction-mode pooler — they need a
-  // session, and they issue statements a pooler will not carry. Prisma requires
-  // this to be set with no fallback, so locally and in CI it is simply the same
-  // value as DATABASE_URL: there is no pooler in front of a Postgres container.
-  directUrl = env("DIRECT_DATABASE_URL")
+  provider = "postgresql"
 }
 
 enum Role {

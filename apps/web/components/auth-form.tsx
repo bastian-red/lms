@@ -1,9 +1,9 @@
 'use client';
 
 import { MIN_PASSWORD_LENGTH } from '@lms/shared/client';
-import { useState } from 'react';
-import { useFormState } from 'react-dom';
+import { useActionState, useState } from 'react';
 import type { FormState } from '../app/auth-actions';
+import { keepFields } from '../lib/submit-form';
 import { SubmitButton } from './submit-button';
 
 interface Props {
@@ -28,14 +28,12 @@ function strengthSegments(password: string): { filled: number; label: string } {
 }
 
 export function AuthForm({ mode, action }: Props) {
-  // useFormState, not useActionState: the latter is React 19, and this app is
-  // on React 18 + Next 14. It type-checks either way and fails at runtime.
-  const [state, formAction] = useFormState<FormState, FormData>(action, {});
+  const [state, formAction] = useActionState<FormState, FormData>(action, {});
   const [password, setPassword] = useState('');
   const meter = strengthSegments(password);
 
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={keepFields(formAction)}>
       {state.error ? (
         <p className="notice" data-testid="auth-error">
           {state.error}

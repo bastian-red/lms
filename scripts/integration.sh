@@ -41,7 +41,7 @@ if [[ -f .env ]]; then
 fi
 
 export DATABASE_URL="${DATABASE_URL:-postgresql://lms:lms@localhost:5435/lms?schema=public}"
-# Prisma requires directUrl to be set; without a pooler locally it is the same.
+# Migrations use the direct URL; without a pooler locally it is the same.
 export DIRECT_DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6382}"
 export AUTH_SECRET="${AUTH_SECRET:-ci-secret-at-least-32-characters-long}"

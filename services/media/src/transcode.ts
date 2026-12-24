@@ -39,8 +39,8 @@ export interface TranscodeResult {
   masterPlaylist: string;
   renditions: RenditionResult[];
   probe: ProbeResult;
-  key: Buffer;
-  iv: Buffer;
+  key: Buffer<ArrayBuffer>;
+  iv: Buffer<ArrayBuffer>;
 }
 
 export const MASTER_PLAYLIST = 'master.m3u8';
@@ -65,8 +65,8 @@ export interface TranscodeOptions {
   /** Directory to write into, relative to `config.root`. */
   outputDir: string;
   /** Reuse an existing content key (a re-transcode of the same asset). */
-  key?: Buffer;
-  iv?: Buffer;
+  key?: Buffer<ArrayBuffer>;
+  iv?: Buffer<ArrayBuffer>;
   onProgress?: (message: string) => void;
 }
 

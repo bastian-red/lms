@@ -1,23 +1,38 @@
-import { PrismaClient } from '../generated/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/client';
 
-export * from '../generated/client';
-export { PrismaClient };
+export * from './generated/client';
+
+/** How long a query waits for a free connection, or for Postgres to answer at all. */
+const CONNECTION_TIMEOUT_MS = 10_000;
 
 /**
- * Error codes the services branch on.
+ * What every PrismaClient in this repo is constructed with.
  *
- * There are two vocabularies here and confusing them is a silent failure, not a
- * loud one. Prisma's typed client reports its **own** codes (`P2002` for a
- * unique violation); only `$queryRaw` surfaces the underlying Postgres
- * **SQLSTATE** (`23505`). A guard that checks the SQLSTATE alone type-checks,
- * compiles, and never fires against an ordinary `create()` — which for the
- * certificate race means two certificates for one enrollment, discovered only
- * under concurrency.
+ * The `pg` driver ignores `schema` and `connection_limit` in the URL, which Prisma's
+ * own engine used to read, and waits for a connection forever by default.
  *
- * So every predicate below accepts both.
+ * Behind a transaction-mode pooler set `connection_limit=1` on serverless hosts, or
+ * a burst of instances exhausts it. The driver keeps no prepared statements, so
+ * `pgbouncer=true` is no longer needed.
  */
-export const PRISMA_UNIQUE_VIOLATION = 'P2002';
-export const PRISMA_CONSTRAINT_VIOLATION = 'P2004';
+export function prismaOptions(url = process.env.DATABASE_URL): { adapter: PrismaPg } {
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const params = new URL(url).searchParams;
+  const limit = Number(params.get('connection_limit'));
+  return {
+    adapter: new PrismaPg(
+      {
+        connectionString: url,
+        connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+        ...(limit > 0 && { max: limit }),
+      },
+      { schema: params.get('schema') ?? undefined },
+    ),
+  };
+}
+
+/** Postgres SQLSTATEs we branch on. */
 export const PG_CHECK_VIOLATION = '23514';
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
@@ -27,9 +42,9 @@ export const PG_RAISE_EXCEPTION = 'P0001';
 /**
  * Names of the invariants declared in the _lms_invariants migration.
  *
- * Code that catches a constraint violation matches on these rather than on the
- * message text: Postgres error messages are localised and reworded between
- * versions, and a service that greps them breaks on an upgrade.
+ * Code that catches a constraint violation looks for these, not for the wording
+ * around them: Postgres messages are localised and reworded between versions, and
+ * the quoted constraint name is the part that does not change.
  */
 export const ONE_LIVE_JOB_INDEX = 'transcode_jobs_one_live_per_asset';
 export const CERTIFICATE_ENROLLMENT_UNIQUE = 'certificates_enrollment_id_key';
@@ -38,37 +53,37 @@ export const ENROLLMENT_UNIQUE = 'enrollments_user_id_course_id_key';
 export const READY_ASSET_COMPLETE = 'video_assets_ready_is_complete';
 export const SECONDS_WATCHED_TRIGGER = 'seconds_watched';
 
-interface PgError {
-  code?: string;
-  message?: string;
-  meta?: { constraint?: unknown; target?: unknown; message?: unknown };
+/**
+ * The Postgres error behind a Prisma one.
+ *
+ * Prisma reports its own code (`P2002` for a unique violation, `P2010` for raw SQL,
+ * `P2039` for a trigger) and keeps the driver's error under `meta`. A guard keyed on the wrong one type-checks, compiles and never
+ * fires, which for the certificate race means nine 500s out of ten requests.
+ */
+function pgError(err: unknown): { code?: string; message: string } {
+  const e = err as {
+    code?: string;
+    message?: string;
+    meta?: { driverAdapterError?: { cause?: { originalCode?: string; originalMessage?: string } } };
+  } | null;
+  const driver = e?.meta?.driverAdapterError?.cause;
+  return {
+    code: driver?.originalCode ?? e?.code,
+    message: driver?.originalMessage ?? e?.message ?? '',
+  };
 }
 
-function pgError(err: unknown): PgError | null {
-  return typeof err === 'object' && err !== null ? (err as PgError) : null;
-}
-
-function constraintName(err: PgError): string {
-  const constraint = err.meta?.constraint;
-  if (typeof constraint === 'string') return constraint;
-  const target = err.meta?.target;
-  if (typeof target === 'string') return target;
-  if (Array.isArray(target)) return target.join(',');
-  return '';
+function violates(err: unknown, sqlState: string, constraint = ''): boolean {
+  const e = pgError(err);
+  return e.code === sqlState && e.message.includes(constraint);
 }
 
 export function isUniqueViolation(err: unknown, constraint?: string): boolean {
-  const e = pgError(err);
-  if (!e || (e.code !== PRISMA_UNIQUE_VIOLATION && e.code !== PG_UNIQUE_VIOLATION)) return false;
-  return constraint === undefined || constraintName(e).includes(constraint);
+  return violates(err, PG_UNIQUE_VIOLATION, constraint);
 }
 
 export function isCheckViolation(err: unknown, constraint?: string): boolean {
-  const e = pgError(err);
-  if (!e || (e.code !== PG_CHECK_VIOLATION && e.code !== PRISMA_CONSTRAINT_VIOLATION)) {
-    return false;
-  }
-  return constraint === undefined || constraintName(e).includes(constraint);
+  return violates(err, PG_CHECK_VIOLATION, constraint);
 }
 
 /**
@@ -77,9 +92,6 @@ export function isCheckViolation(err: unknown, constraint?: string): boolean {
  * rather than as an error, which is what makes re-uploading idempotent.
  */
 export function isDuplicateLiveJob(err: unknown): boolean {
-  // Matched on the index name because this constraint is declared in raw SQL
-  // (a partial unique index Prisma's schema cannot express), so that is what
-  // Postgres reports and what Prisma passes through.
   return isUniqueViolation(err, ONE_LIVE_JOB_INDEX);
 }
 
@@ -87,18 +99,9 @@ export function isDuplicateLiveJob(err: unknown): boolean {
  * True when a second certificate was requested for an enrollment that already
  * has one. This is the race the idempotency of `POST /certificates` rests on:
  * the loser catches this and reads back the winner's row.
- *
- * The match is on the *column or field* name, not on the index name. Prisma
- * reports `meta.target` as the model field (`enrollmentId`) or the mapped
- * column (`enrollment_id`) depending on version and driver, and never as the
- * Postgres index name (`certificates_enrollment_id_key`). Matching the index
- * name compiles, type-checks, and silently never fires — which under
- * concurrency means two certificates for one enrollment.
  */
 export function isDuplicateCertificate(err: unknown): boolean {
-  if (!isUniqueViolation(err)) return false;
-  const name = constraintName(pgError(err)!).toLowerCase();
-  return name.includes('enrollment_id') || name.includes('enrollmentid');
+  return isUniqueViolation(err, CERTIFICATE_ENROLLMENT_UNIQUE);
 }
 
 /**
@@ -108,11 +111,10 @@ export function isDuplicateCertificate(err: unknown): boolean {
  * than swallowed.
  */
 export function isSecondsWatchedViolation(err: unknown): boolean {
-  const e = pgError(err);
-  if (!e) return false;
-  if (e.code !== PG_RAISE_EXCEPTION && e.code !== PG_CHECK_VIOLATION) return false;
-  const text = `${e.message ?? ''} ${String(e.meta?.message ?? '')}`;
-  return text.includes(SECONDS_WATCHED_TRIGGER);
+  return (
+    violates(err, PG_RAISE_EXCEPTION, SECONDS_WATCHED_TRIGGER) ||
+    violates(err, PG_CHECK_VIOLATION, SECONDS_WATCHED_TRIGGER)
+  );
 }
 
 let client: PrismaClient | undefined;
@@ -125,6 +127,6 @@ let client: PrismaClient | undefined;
  * few minutes of development exhausts Postgres's connection limit.
  */
 export function getPrisma(): PrismaClient {
-  if (!client) client = new PrismaClient();
+  if (!client) client = new PrismaClient(prismaOptions());
   return client;
 }

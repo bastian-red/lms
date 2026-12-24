@@ -1,4 +1,4 @@
-import { PrismaClient } from '@lms/db';
+import { getPrisma } from '@lms/db';
 import jwt from 'jsonwebtoken';
 
 /**
@@ -14,7 +14,7 @@ import jwt from 'jsonwebtoken';
 export const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:4000';
 export const AUTH_SECRET = process.env.AUTH_SECRET ?? 'ci-secret-at-least-32-characters-long';
 
-export const prisma = new PrismaClient();
+export const prisma = getPrisma();
 
 export type Role = 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
 

@@ -309,7 +309,7 @@ to black. The charts rendered as solid dark slabs and all 116 tests still passed
 
 ```
 lms/
-├── apps/web/                 Next.js 14 App Router — student, instructor, admin
+├── apps/web/                 Next.js 16 App Router — student, instructor, admin
 │   └── app/(learn)|(console) two design scopes, same URLs
 ├── apps/api/                 NestJS — every DB write, all media authorization
 ├── apps/worker/              transcode worker (SKIP LOCKED poller)
@@ -322,7 +322,7 @@ lms/
 └── infra/                    docker-compose + 3 Dockerfiles
 ```
 
-**Stack:** Next.js 14, NestJS 10, PostgreSQL 16 + Prisma, Redis (rate limiting
+**Stack:** Next.js 16, NestJS 11, PostgreSQL 16 + Prisma 7, Redis (rate limiting
 only), ffmpeg, hls.js, Recharts, pdfkit, Auth.js v5.
 
 **Auth.** The web app owns the Auth.js session; the API holds no session state.

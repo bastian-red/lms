@@ -1,8 +1,12 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@lms/db';
+import { PrismaClient, prismaOptions } from '@lms/db';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  constructor() {
+    super(prismaOptions());
+  }
+
   async onModuleInit(): Promise<void> {
     await this.$connect();
   }
@@ -22,5 +26,5 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
  */
 export type PrismaTx = Omit<
   PrismaClient,
-  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
+  '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'
 >;

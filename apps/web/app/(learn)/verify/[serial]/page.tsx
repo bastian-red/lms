@@ -8,9 +8,10 @@ import { publicApiFetch } from '../../../../lib/api';
  * a stranger — an employer, an admissions office — can check it. It shows the
  * minimum that makes the check meaningful and nothing else.
  */
-export default async function VerifyPage({ params }: { params: { serial: string } }) {
+export default async function VerifyPage({ params }: { params: Promise<{ serial: string }> }) {
+  const { serial } = await params;
   const result = await publicApiFetch<CertificateVerification>(
-    `/verify/${encodeURIComponent(params.serial)}`,
+    `/verify/${encodeURIComponent(serial)}`,
   );
 
   return (

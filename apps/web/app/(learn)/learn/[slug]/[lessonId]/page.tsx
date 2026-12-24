@@ -8,8 +8,9 @@ import { PUBLIC_API_BASE_URL } from '../../../../../lib/config';
 export default async function LearnPage({
   params,
 }: {
-  params: { slug: string; lessonId: string };
+  params: Promise<{ slug: string; lessonId: string }>;
 }) {
+  const { slug, lessonId } = await params;
   const token = await browserToken();
   if (!token) redirect(`/login`);
 
@@ -17,8 +18,8 @@ export default async function LearnPage({
   let lesson: LessonPlayback;
   try {
     [course, lesson] = await Promise.all([
-      optionalApiFetch<CourseDetail>(`/courses/${params.slug}`),
-      apiFetch<LessonPlayback>(`/lessons/${params.lessonId}/playback`),
+      optionalApiFetch<CourseDetail>(`/courses/${slug}`),
+      apiFetch<LessonPlayback>(`/lessons/${lessonId}/playback`),
     ]);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
@@ -30,7 +31,7 @@ export default async function LearnPage({
             {error.message}
           </p>
           <p>
-            <Link href={`/courses/${params.slug}`}>Back to the course</Link>
+            <Link href={`/courses/${slug}`}>Back to the course</Link>
           </p>
         </main>
       );
@@ -40,7 +41,7 @@ export default async function LearnPage({
 
   const completed = new Set(course.enrollment?.completedLessonIds ?? []);
   const allLessons = course.modules.flatMap((module) => module.lessons);
-  const index = allLessons.findIndex((entry) => entry.id === params.lessonId);
+  const index = allLessons.findIndex((entry) => entry.id === lessonId);
   const next = index >= 0 ? allLessons[index + 1] : undefined;
 
   return (
@@ -68,7 +69,7 @@ export default async function LearnPage({
                 {module.lessons.map((entry) => (
                   <div
                     key={entry.id}
-                    className={`lesson-row${entry.id === params.lessonId ? ' current' : ''}`}
+                    className={`lesson-row${entry.id === lessonId ? ' current' : ''}`}
                   >
                     <span
                       className={`lesson-state${completed.has(entry.id) ? ' done' : ''}`}

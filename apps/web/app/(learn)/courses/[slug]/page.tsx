@@ -13,10 +13,11 @@ function formatDuration(seconds: number): string {
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export default async function CoursePage({ params }: { params: { slug: string } }) {
+export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   let course: CourseDetail;
   try {
-    course = await optionalApiFetch<CourseDetail>(`/courses/${params.slug}`);
+    course = await optionalApiFetch<CourseDetail>(`/courses/${slug}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;

@@ -191,14 +191,20 @@ export interface CertificateVerification {
 
 // ---------------------------------------------------------------- authoring
 
-export const createCourseSchema = z.object({
+/** No defaults here: zod 4 fills them in even under `.partial()`. */
+const courseFields = z.object({
   title: z.string().trim().min(3).max(160),
   summary: z.string().trim().min(3).max(300),
-  description: z.string().trim().max(5_000).default(''),
+  description: z.string().trim().max(5_000),
+});
+
+export const createCourseSchema = courseFields.extend({
+  description: courseFields.shape.description.default(''),
 });
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;
 
-export const updateCourseSchema = createCourseSchema.partial().extend({
+/** A partial edit. A field left out stays out, so it keeps its stored value. */
+export const updateCourseSchema = courseFields.partial().extend({
   status: courseStatusSchema.optional(),
 });
 export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;

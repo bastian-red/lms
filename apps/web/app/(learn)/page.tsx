@@ -14,7 +14,7 @@ import { cachedApiFetch } from '../../lib/api';
  *
  * What still holds is the *data* cache. `cachedApiFetch` tags this fetch, so
  * the API response is reused for 60s across visitors and publishing a course
- * invalidates exactly it via `revalidateTag('courses')`. The page re-renders
+ * invalidates exactly it via `updateTag('courses')`. The page re-renders
  * per request; it does not re-query the API per request.
  */
 

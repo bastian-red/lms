@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../lib/api';
 
@@ -9,7 +9,7 @@ export async function enrollAction(courseId: string, slug: string): Promise<void
   await apiFetch(`/courses/${courseId}/enroll`, { method: 'POST' });
   // The catalogue shows enrolment counts, so publishing a new enrolment
   // invalidates exactly that tag rather than the whole cache.
-  revalidateTag('courses');
+  updateTag('courses');
   redirect(`/courses/${slug}`);
 }
 

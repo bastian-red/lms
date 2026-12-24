@@ -18,6 +18,8 @@ test.describe('instructor', () => {
   });
 
   test('can create a course, add a module and a lesson, and publish it', async ({ page }) => {
+    // Loaded first, so the catalogue is in the cache before the course exists.
+    await page.goto('/');
     await signIn(page, INSTRUCTOR);
     await page.goto('/instructor');
 
@@ -25,6 +27,7 @@ test.describe('instructor', () => {
     await page.getByTestId('create-course').click();
     await page.getByTestId('course-title').fill(title);
     await page.getByTestId('course-summary').fill('Created by the E2E suite.');
+    await page.getByLabel('Description').fill('Kept when the course is published.');
     await page.getByTestId('create-course-submit').click();
 
     // Landed on the editor for the new course.
@@ -39,9 +42,14 @@ test.describe('instructor', () => {
     await expect(page.getByTestId('unpublish-course')).toBeVisible({ timeout: 30_000 });
 
     // A published course reaches the public catalogue, which is what
-    // revalidateTag('courses') exists to make immediate.
+    // updateTag('courses') exists to make immediate.
     await page.goto('/');
-    await expect(page.getByRole('link', { name: title })).toBeVisible({ timeout: 30_000 });
+    const link = page.getByRole('link', { name: title });
+    await expect(link).toBeVisible({ timeout: 30_000 });
+
+    // Publishing sends the status alone. The rest of the course stays as it was.
+    await link.click();
+    await expect(page.getByText('Kept when the course is published.')).toBeVisible();
   });
 
   test('a student cannot reach the instructor area', async ({ page }) => {

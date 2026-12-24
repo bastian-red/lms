@@ -14,14 +14,15 @@ import { API_BASE_URL } from '../../../../lib/config';
  */
 export async function GET(
   _request: Request,
-  { params }: { params: { serial: string } },
+  { params }: { params: Promise<{ serial: string }> },
 ): Promise<Response> {
+  const { serial } = await params;
   const session = await auth();
   if (!session?.user) return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });
 
   const token = mintServiceToken(session.user.id, session.user.email, session.user.role);
   const upstream = await fetch(
-    `${API_BASE_URL}/certificates/${encodeURIComponent(params.serial)}/pdf`,
+    `${API_BASE_URL}/certificates/${encodeURIComponent(serial)}/pdf`,
     { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' },
   );
   if (!upstream.ok) {
@@ -31,7 +32,7 @@ export async function GET(
   return new NextResponse(upstream.body, {
     headers: {
       'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="${params.serial}.pdf"`,
+      'content-disposition': `attachment; filename="${serial}.pdf"`,
       'cache-control': 'no-store',
     },
   });
