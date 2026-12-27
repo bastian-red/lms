@@ -10,6 +10,7 @@ import {
   sanitizeInterval,
   toStored,
   type Interval,
+  resumeAtSeconds,
 } from './intervals';
 
 const i = (start: number, end: number): Interval => ({ start, end });
@@ -94,6 +95,46 @@ describe('isLessonComplete', () => {
 
   it('honours an explicit threshold', () => {
     expect(isLessonComplete([i(0, 300)], 600, 0.5)).toBe(true);
+  });
+});
+
+describe('resumeAtSeconds', () => {
+  it('opens an untouched lesson at the beginning', () => {
+    expect(resumeAtSeconds([], 100)).toBe(0);
+  });
+
+  it('goes back to the end of what was watched', () => {
+    expect(resumeAtSeconds([{ start: 0, end: 42 }], 100)).toBe(42);
+  });
+
+  it('goes back to the part that was skipped, not to the last position', () => {
+    expect(
+      resumeAtSeconds(
+        [
+          { start: 0, end: 10 },
+          { start: 80, end: 90 },
+        ],
+        100,
+      ),
+    ).toBe(10);
+    expect(resumeAtSeconds([{ start: 80, end: 90 }], 100)).toBe(0);
+  });
+
+  it('does not stop at a break of one missed sample', () => {
+    expect(
+      resumeAtSeconds(
+        [
+          { start: 1, end: 10 },
+          { start: 11, end: 20 },
+        ],
+        100,
+      ),
+    ).toBe(20);
+  });
+
+  it('starts a finished lesson again from the beginning', () => {
+    expect(resumeAtSeconds([{ start: 0, end: 95 }], 100)).toBe(0);
+    expect(resumeAtSeconds([{ start: 0, end: 99 }], 100, 1)).toBe(0);
   });
 });
 

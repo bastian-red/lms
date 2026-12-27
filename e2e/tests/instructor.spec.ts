@@ -14,7 +14,7 @@ test.describe('instructor', () => {
     // progress uses.
     await expect(page.getByTestId('retention-charts')).toBeVisible();
     // Every seeded asset transcoded, so each video lesson reports READY.
-    await expect(page.locator('[data-testid^="asset-status-"]').first()).toContainText('READY');
+    await expect(page.locator('[data-testid^="asset-status-"]').first()).toHaveText('Ready');
   });
 
   test('can create a course, add a module and a lesson, and publish it', async ({ page }) => {

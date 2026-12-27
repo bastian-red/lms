@@ -12,6 +12,8 @@
  * what makes the clamp a safety net rather than the only defence.
  */
 
+import { mergeIntervals } from '@lms/shared/client';
+
 export interface Interval {
   start: number;
   end: number;
@@ -96,4 +98,14 @@ export function drain(state: SamplerState): { intervals: Interval[]; state: Samp
     intervals: closed.pending,
     state: { run: null, lastPosition: state.lastPosition, pending: [] },
   };
+}
+
+/** The most intervals one report may carry, which is the limit the API sets. */
+export const MAX_INTERVALS_PER_BEAT = 60;
+
+/** Put back intervals that could not be sent, so the next report carries them. */
+export function requeue(state: SamplerState, intervals: Interval[]): SamplerState {
+  // Joined where they touch: ten minutes offline is one interval, not sixty.
+  const pending = mergeIntervals([...intervals, ...state.pending]);
+  return { ...state, pending: pending.slice(-MAX_INTERVALS_PER_BEAT) };
 }

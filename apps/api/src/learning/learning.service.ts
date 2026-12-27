@@ -4,6 +4,7 @@ import {
   applyHeartbeat,
   gradeAttempt,
   parseIntervals,
+  resumeAtSeconds,
   toStored,
   toStudentQuiz,
   type GradableQuiz,
@@ -67,7 +68,7 @@ export class LearningService {
 
     const progress = await this.prisma.lessonProgress.findUnique({
       where: { userId_lessonId: { userId, lessonId } },
-      select: { secondsWatched: true, completed: true },
+      select: { secondsWatched: true, completed: true, watchedIntervals: true },
     });
 
     const attempts =
@@ -89,6 +90,12 @@ export class LearningService {
           : null,
       renditions: parseRenditions(lesson.videoAsset?.renditions),
       secondsWatched: progress?.secondsWatched ?? 0,
+      resumeAtSeconds: resumeAtSeconds(
+        parseIntervals(progress?.watchedIntervals),
+        lesson.videoAsset?.durationSeconds ?? 0,
+        this.config.completionThreshold,
+      ),
+      completionPercent: Math.round(this.config.completionThreshold * 100),
       completed: progress?.completed ?? false,
       quiz: lesson.quiz ? toStudentQuiz(toGradableQuiz(lesson.quiz)) : null,
       bestScorePercent:

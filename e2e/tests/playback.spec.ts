@@ -75,15 +75,18 @@ test.describe('encrypted adaptive playback', () => {
 
     // The first heartbeat lands ten seconds in.
     await expect
-      .poll(async () => Number(await page.getByTestId('seconds-watched').innerText()), {
-        timeout: 45_000,
-      })
+      .poll(
+        async () => Number(await page.getByTestId('seconds-watched').getAttribute('data-seconds')),
+        {
+          timeout: 45_000,
+        },
+      )
       .toBeGreaterThan(0);
 
-    const before = Number(await page.getByTestId('seconds-watched').innerText());
+    const before = Number(await page.getByTestId('seconds-watched').getAttribute('data-seconds'));
     await page.reload();
     await expect(page.getByTestId('lesson-video')).toBeVisible();
-    const after = Number(await page.getByTestId('seconds-watched').innerText());
+    const after = Number(await page.getByTestId('seconds-watched').getAttribute('data-seconds'));
     expect(after).toBeGreaterThanOrEqual(before);
   });
 

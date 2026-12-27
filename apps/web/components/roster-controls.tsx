@@ -1,7 +1,7 @@
 'use client';
 
-import { useTransition } from 'react';
-import { reinstateAction, revokeAction } from '../app/(console)/instructor/actions';
+import { useState, useTransition } from 'react';
+import { setAccessAction } from '../app/(console)/instructor/actions';
 
 /**
  * Revoke or reinstate one student.
@@ -15,36 +15,45 @@ export function RosterControls({
   enrollmentId,
   courseId,
   status,
+  studentLabel,
 }: {
   enrollmentId: string;
   courseId: string;
   status: string;
+  /** Whose access this is. Every row has the same button. */
+  studentLabel: string;
 }) {
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const revoked = status === 'REVOKED';
 
-  if (status === 'REVOKED') {
-    return (
+  return (
+    <>
       <button
         type="button"
         className="btn"
         disabled={pending}
-        data-testid={`reinstate-${enrollmentId}`}
-        onClick={() => start(() => void reinstateAction(enrollmentId, courseId))}
+        aria-label={`${revoked ? 'Reinstate' : 'Revoke'} access for ${studentLabel}`}
+        data-testid={`${revoked ? 'reinstate' : 'revoke'}-${enrollmentId}`}
+        onClick={() =>
+          start(async () => {
+            setError(null);
+            const result = await setAccessAction(
+              enrollmentId,
+              courseId,
+              revoked ? 'reinstate' : 'revoke',
+            );
+            if (result.error) setError(result.error);
+          })
+        }
       >
-        {pending ? 'Working…' : 'Reinstate'}
+        {pending ? 'Working…' : revoked ? 'Reinstate' : 'Revoke'}
       </button>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      className="btn"
-      disabled={pending}
-      data-testid={`revoke-${enrollmentId}`}
-      onClick={() => start(() => void revokeAction(enrollmentId, courseId))}
-    >
-      {pending ? 'Working…' : 'Revoke'}
-    </button>
+      {error ? (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }

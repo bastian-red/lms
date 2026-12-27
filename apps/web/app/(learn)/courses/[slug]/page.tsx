@@ -1,34 +1,47 @@
 import type { CourseDetail } from '@lms/shared/client';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { auth } from '../../../../auth';
 import { CertificatePanel } from '../../../../components/certificate-panel';
 import { EnrollButton } from '../../../../components/enroll-button';
 import { ApiError, optionalApiFetch } from '../../../../lib/api';
+import { clock } from '../../../../lib/clock';
+import { authHref } from '../../../../lib/safe-next';
 
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return '—';
-  const total = Math.round(seconds);
-  const minutes = Math.floor(total / 60);
-  return `${minutes}:${String(total % 60).padStart(2, '0')}`;
-}
+type Params = Promise<{ slug: string }>;
 
-export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  let course: CourseDetail;
+/** Read once per request, for the title and for the page. */
+const loadCourse = cache(async (slug: string): Promise<CourseDetail> => {
   try {
-    course = await optionalApiFetch<CourseDetail>(`/courses/${slug}`);
+    return await optionalApiFetch<CourseDetail>(`/courses/${encodeURIComponent(slug)}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
+});
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const course = await loadCourse((await params).slug);
+  return { title: course.title, description: course.summary };
+}
+
+export default async function CoursePage({ params }: { params: Params }) {
+  const course = await loadCourse((await params).slug);
 
   const session = await auth();
   const enrolled =
     course.enrollment?.status === 'ACTIVE' || course.enrollment?.status === 'COMPLETED';
   const completed = new Set(course.enrollment?.completedLessonIds ?? []);
-  const firstLesson = course.modules.flatMap((module) => module.lessons)[0];
-  const totalLessons = course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+  const revoked = course.enrollment?.status === 'REVOKED';
+  const isOwner = session?.user.id === course.instructor.id;
+  const lessons = course.modules.flatMap((module) => module.lessons);
+  const finished = lessons.length > 0 && completed.size >= lessons.length;
+  const preview = lessons.find((lesson) => lesson.isPreview);
+  const next = course.enrollment?.nextLesson ?? null;
+  // Everything is done: the button opens the course again from the start.
+  const target = next ?? lessons[0] ?? null;
 
   return (
     <main className="container">
@@ -38,10 +51,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
       <div className="course-meta flush-top">
         <span>
-          <strong>{course.lessonCount}</strong> lessons
+          <strong>{course.lessonCount}</strong> {course.lessonCount === 1 ? 'lesson' : 'lessons'}
         </span>
         <span>
-          <strong>{formatDuration(course.totalDurationSeconds)}</strong> total
+          <strong>{clock(course.totalDurationSeconds)}</strong> of video
         </span>
         <span>
           <strong>{course.enrolledCount}</strong> enrolled
@@ -69,48 +82,83 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           {/* The same fact in words. A percentage answers "how far", this
               answers "how much is left", which is the question people ask. */}
           <p className="progress-detail" data-testid="progress-detail">
-            {completed.size} of {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'} complete
+            {completed.size} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}{' '}
+            complete
           </p>
         </div>
       ) : null}
 
-      <p className="mt-6">
-        {enrolled ? (
-          firstLesson ? (
+      {enrolled ? (
+        target ? (
+          <div className="mt-6">
             <Link
-              href={`/learn/${course.slug}/${firstLesson.id}`}
-              className="btn btn-primary"
+              href={`/learn/${course.slug}/${target.id}`}
+              className={finished ? 'btn' : 'btn btn-primary'}
               data-testid="continue"
             >
-              Continue
+              {finished ? 'Watch again' : completed.size > 0 ? 'Continue' : 'Start'}
             </Link>
-          ) : null
-        ) : session ? (
-          <EnrollButton courseId={course.id} slug={course.slug} />
+            {finished ? null : (
+              <p className="progress-detail" data-testid="next-up">
+                Next: {target.title}
+              </p>
+            )}
+          </div>
         ) : (
-          <Link href="/login" className="btn btn-primary">
-            Sign in to enroll
+          <p className="notice mt-6">This course has no lessons yet.</p>
+        )
+      ) : revoked ? (
+        <p className="notice mt-6" data-testid="access-revoked">
+          Your access to this course was removed. Ask {course.instructor.name ?? 'the instructor'}{' '}
+          if you think this is a mistake.
+        </p>
+      ) : isOwner ? (
+        <div className="mt-6" data-testid="owner-note">
+          {course.status === 'PUBLISHED' ? null : (
+            <p className="notice">This course is not published. Only you can see this page.</p>
+          )}
+          <Link href={`/instructor/courses/${course.id}`} className="btn">
+            Edit this course
           </Link>
-        )}
-      </p>
+        </div>
+      ) : (
+        <div className="row mt-6">
+          {session ? (
+            <EnrollButton courseId={course.id} slug={course.slug} />
+          ) : (
+            <Link href={authHref('/login', `/courses/${course.slug}`)} className="btn btn-primary">
+              Sign in to enroll
+            </Link>
+          )}
+          {session && preview ? (
+            <Link href={`/learn/${course.slug}/${preview.id}`} className="btn">
+              Watch the free lesson
+            </Link>
+          ) : null}
+        </div>
+      )}
 
-      {course.enrollment ? (
+      {enrolled || course.enrollment?.certificateSerial ? (
         <CertificatePanel
           courseId={course.id}
-          existingSerial={course.enrollment.certificateSerial}
+          existingSerial={course.enrollment?.certificateSerial ?? null}
+          ready={finished}
         />
       ) : null}
 
       <h2 className="section-head">Syllabus</h2>
       <div className="syllabus" data-testid="syllabus">
+        {lessons.length === 0 ? <p className="empty">No lessons yet</p> : null}
         {course.modules.map((module) => (
           <section key={module.id} className="syllabus-module">
             <header>
               <span>{module.title}</span>
-              <span>{module.lessons.length} lessons</span>
+              <span>
+                {module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}
+              </span>
             </header>
             {module.lessons.map((lesson) => {
-              const openable = enrolled || lesson.isPreview;
+              const openable = enrolled || isOwner || lesson.isPreview;
               return (
                 <div key={lesson.id} className="lesson-row">
                   {/* The marker is decorative, so it stays aria-hidden — but the
@@ -133,11 +181,13 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   ) : (
                     <span className="grow">{lesson.title}</span>
                   )}
-                  {lesson.isPreview ? <span className="badge">Preview</span> : null}
+                  {lesson.isPreview ? <span className="badge">Free</span> : null}
                   {lesson.kind === 'QUIZ' ? (
                     <span className="badge">Quiz</span>
                   ) : (
-                    <span className="lesson-time">{formatDuration(lesson.durationSeconds)}</span>
+                    <span className="lesson-time">
+                      {lesson.durationSeconds > 0 ? clock(lesson.durationSeconds) : 'Soon'}
+                    </span>
                   )}
                 </div>
               );

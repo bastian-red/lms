@@ -19,8 +19,11 @@ async function parse<T>(response: Response): Promise<T> {
     let body: unknown;
     try {
       body = await response.json();
-      const record = body as { message?: unknown };
-      if (typeof record.message === 'string') message = record.message;
+      const record = body as { message?: unknown; issues?: { message?: string }[] };
+      // The pipe says 'Validation failed'. The first issue says what to change.
+      const issue = record.issues?.[0]?.message;
+      if (issue) message = issue;
+      else if (typeof record.message === 'string') message = record.message;
       // Nest nests a structured error inside `message` when the handler throws
       // an exception with an object payload — the certificate eligibility 409
       // does exactly that.

@@ -26,6 +26,11 @@ test('the instructor pages fit a phone', async ({ page }) => {
     .click();
   await expect(page.getByTestId('roster')).toBeVisible();
   await expectNoSidewaysScroll(page);
+
+  // The last column of the roster holds its only action, and it used to be off the screen.
+  const access = page.getByTestId('roster').getByRole('button').first();
+  const box = await access.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
 });
 
 test('the admin page fits a phone', async ({ page }) => {

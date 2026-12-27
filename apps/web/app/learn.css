@@ -114,7 +114,6 @@
  * The *figures* keep the mono face, because digits still have to line up. Only
  * the words change.
  */
-[data-surface='learn'] .eyebrow,
 [data-surface='learn'] .course-meta,
 [data-surface='learn'] .player-bar,
 [data-surface='learn'] .progress-line,
@@ -127,6 +126,7 @@
 [data-surface='learn'] .course-meta strong,
 [data-surface='learn'] .player-bar strong,
 [data-surface='learn'] .progress-line b,
+[data-surface='learn'] .progress-line strong,
 [data-surface='learn'] .lesson-time {
   font-family: var(--ff-mono);
 }
@@ -257,6 +257,7 @@
   border-color: var(--border-strong);
   transform: translateY(-2px);
 }
+[data-surface='learn'] .course-card h2,
 [data-surface='learn'] .course-card h3 {
   margin: 0;
   font-size: var(--t-lg);

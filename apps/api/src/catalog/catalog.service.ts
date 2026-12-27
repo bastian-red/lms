@@ -134,7 +134,13 @@ export class CatalogService {
     const [lessons, completed] = await Promise.all([
       this.prisma.lesson.findMany({
         where: { published: true, module: { courseId } },
-        select: { id: true },
+        orderBy: [{ module: { position: 'asc' } }, { position: 'asc' }],
+        select: {
+          id: true,
+          title: true,
+          quiz: { select: { id: true } },
+          videoAsset: { select: { status: true } },
+        },
       }),
       this.prisma.lessonProgress.findMany({
         where: { userId, completed: true, lesson: { published: true, module: { courseId } } },
@@ -143,6 +149,12 @@ export class CatalogService {
     ]);
 
     const completedLessonIds = completed.map((row) => row.lessonId);
+    // A lesson with no quiz yet, or a video still being processed, cannot be opened.
+    const next = lessons.find(
+      (lesson) =>
+        !completedLessonIds.includes(lesson.id) &&
+        (lesson.quiz !== null || lesson.videoAsset?.status === 'READY'),
+    );
     return {
       id: enrollment.id,
       status: enrollment.status,
@@ -150,6 +162,7 @@ export class CatalogService {
       // A course with no lessons is 0%, not NaN and not 100%.
       progress: lessons.length > 0 ? completedLessonIds.length / lessons.length : 0,
       completedLessonIds,
+      nextLesson: next ? { id: next.id, title: next.title } : null,
       certificateSerial: enrollment.certificate?.serial ?? null,
     };
   }

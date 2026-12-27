@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { auth, signOut } from '../auth';
+import { signOutAction } from '../app/auth-actions';
+import { auth } from '../auth';
 
 /**
  * Server component: it reads the session directly rather than fetching it, so
@@ -11,7 +12,7 @@ export async function Nav() {
   const role = session?.user.role;
 
   return (
-    <nav className="nav">
+    <nav className="nav" aria-label="Main">
       <Link href="/" className="brand">
         LMS
       </Link>
@@ -23,12 +24,7 @@ export async function Nav() {
         ) : null}
         {role === 'ADMIN' ? <Link href="/admin">Admin</Link> : null}
         {session ? (
-          <form
-            action={async () => {
-              'use server';
-              await signOut({ redirectTo: '/' });
-            }}
-          >
+          <form action={signOutAction}>
             <button type="submit" className="btn" data-testid="sign-out">
               Sign out
             </button>

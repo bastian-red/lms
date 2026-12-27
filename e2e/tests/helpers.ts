@@ -49,7 +49,8 @@ export const ENROLLED_ONLY_LESSON = 'Designing a bitrate ladder';
 /** Open the free preview lesson. */
 export async function openPreviewLesson(page: Page): Promise<void> {
   await page.goto(`/courses/${COURSE_SLUG}`);
-  await page.getByTestId('continue').click();
+  // By name: the main button goes to the first unfinished lesson, which may be another one.
+  await page.getByRole('link', { name: PREVIEW_LESSON }).click();
   await expect(page.getByTestId('lesson-video')).toBeVisible();
 }
 
@@ -81,4 +82,24 @@ export async function waitForPlayback(page: Page, seconds = 3): Promise<void> {
       { timeout: 60_000, message: 'the player never produced a decoded frame' },
     )
     .toBeGreaterThan(seconds);
+}
+
+/** Send the quiz with blank answers, which asks once before it goes. */
+export async function submitBlankQuiz(page: Page): Promise<void> {
+  await page.getByTestId('submit-quiz').click();
+  await expect(page.getByTestId('quiz-blank')).toBeVisible();
+  await page.getByTestId('submit-quiz').click();
+  await expect(page.getByTestId('quiz-result')).toBeVisible();
+}
+
+/** Sign up somebody new, so a test does not depend on what others did to the seeded student. */
+export async function signUp(page: Page, path = '/signup'): Promise<{ email: string }> {
+  const email = `student-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@lms.local`;
+  await page.goto(path);
+  await page.getByTestId('name').fill('New Student');
+  await page.getByTestId('email').fill(email);
+  await page.getByTestId('password').fill(DEMO_PASSWORD);
+  await page.getByTestId('auth-submit').click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/signup'), { timeout: 30_000 });
+  return { email };
 }

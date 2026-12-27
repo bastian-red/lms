@@ -40,7 +40,7 @@
 }
 [data-surface='console'] .stat .label {
   font-family: var(--ff-mono);
-  font-size: var(--t-2xs);
+  font-size: var(--t-xs);
   letter-spacing: var(--track-wider);
   text-transform: uppercase;
   color: var(--muted);

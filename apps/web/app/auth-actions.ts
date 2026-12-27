@@ -3,11 +3,18 @@
 import { loginSchema, signupSchema } from '@lms/shared/client';
 import { AuthError } from 'next-auth';
 import { redirect } from 'next/navigation';
-import { signIn } from '../auth';
+import { signIn, signOut } from '../auth';
 import { API_BASE_URL } from '../lib/config';
+import { safeNext } from '../lib/safe-next';
+
+const UNREACHABLE = 'We could not reach the server. Nothing was saved. Try again in a moment.';
 
 export interface FormState {
   error?: string;
+}
+
+export async function signOutAction(): Promise<void> {
+  await signOut({ redirectTo: '/' });
 }
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -22,10 +29,14 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   } catch (error) {
     // One message for both "no such account" and "wrong password". Telling them
     // apart is an account-enumeration oracle.
-    if (error instanceof AuthError) return { error: 'Invalid email or password.' };
+    if (error instanceof AuthError) {
+      return {
+        error: error.type === 'CredentialsSignin' ? 'Invalid email or password.' : UNREACHABLE,
+      };
+    }
     throw error;
   }
-  redirect('/my/courses');
+  redirect(safeNext(formData.get('next')) ?? '/my/courses');
 }
 
 export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -44,11 +55,16 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
     return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' };
   }
 
-  const response = await fetch(`${API_BASE_URL}/auth/signup`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(parsed.data),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/signup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(parsed.data),
+    });
+  } catch {
+    return { error: UNREACHABLE };
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string };
     return { error: body.message ?? 'Could not create the account.' };
@@ -59,5 +75,5 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
     password: parsed.data.password,
     redirect: false,
   });
-  redirect('/my/courses');
+  redirect(safeNext(formData.get('next')) ?? '/my/courses');
 }

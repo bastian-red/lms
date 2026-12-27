@@ -1,7 +1,14 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../auth';
 import { RoleControls } from '../../../components/role-controls';
 import { apiFetch } from '../../../lib/api';
+import { authHref } from '../../../lib/safe-next';
+import { VIDEO_STATUS_LABEL } from '../../../lib/video-status';
+
+export const metadata: Metadata = { title: 'Admin' };
+
+const JOB_LABEL = { QUEUED: 'Queued', RUNNING: 'Running', DONE: 'Done', FAILED: 'Failed' } as const;
 
 interface Stats {
   users: number;
@@ -24,7 +31,7 @@ interface AdminUser {
 
 export default async function AdminPage() {
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user) redirect(authHref('/login', '/admin'));
   if (session.user.role !== 'ADMIN') redirect('/');
 
   const [stats, users] = await Promise.all([
@@ -42,9 +49,9 @@ export default async function AdminPage() {
           <span className="value">{stats.users}</span>
         </div>
         <div className="stat">
-          <span className="label">Courses</span>
+          <span className="label">Published courses</span>
           <span className="value">
-            {stats.publishedCourses}/{stats.courses}
+            {stats.publishedCourses} of {stats.courses}
           </span>
         </div>
         <div className="stat">
@@ -57,11 +64,11 @@ export default async function AdminPage() {
         </div>
       </div>
 
-      <h2>Pipeline</h2>
+      <h2>Video processing</h2>
       <div className="stat-row" data-testid="pipeline-stats">
         {(['PENDING', 'PROCESSING', 'READY', 'FAILED'] as const).map((status) => (
           <div key={status} className="stat">
-            <span className="label">Assets {status}</span>
+            <span className="label">Videos: {VIDEO_STATUS_LABEL[status]}</span>
             <span className="value">{stats.videoAssets[status] ?? 0}</span>
           </div>
         ))}
@@ -69,7 +76,7 @@ export default async function AdminPage() {
       <div className="stat-row">
         {(['QUEUED', 'RUNNING', 'DONE', 'FAILED'] as const).map((status) => (
           <div key={status} className="stat">
-            <span className="label">Jobs {status}</span>
+            <span className="label">Jobs: {JOB_LABEL[status]}</span>
             <span className="value">{stats.transcodeJobs[status] ?? 0}</span>
           </div>
         ))}
@@ -77,7 +84,7 @@ export default async function AdminPage() {
 
       <h2>Users</h2>
       <div className="table-wrap">
-        <table className="table" data-testid="admin-users">
+        <table className="table stack-table" data-testid="admin-users">
           <thead>
             <tr>
               <th>Email</th>
@@ -91,8 +98,8 @@ export default async function AdminPage() {
             {users.map((user) => (
               <tr key={user.id} data-testid={`user-${user.email}`}>
                 <td className="mono">{user.email}</td>
-                <td>{user.name ?? '—'}</td>
-                <td>
+                <td data-label="Name">{user.name ?? '—'}</td>
+                <td data-label="Role">
                   <RoleControls
                     userId={user.id}
                     role={user.role}
@@ -100,8 +107,12 @@ export default async function AdminPage() {
                     userLabel={user.email}
                   />
                 </td>
-                <td className="num">{user._count.enrollments}</td>
-                <td className="num">{user._count.courses}</td>
+                <td className="num" data-label="Enrolled">
+                  {user._count.enrollments}
+                </td>
+                <td className="num" data-label="Teaching">
+                  {user._count.courses}
+                </td>
               </tr>
             ))}
           </tbody>

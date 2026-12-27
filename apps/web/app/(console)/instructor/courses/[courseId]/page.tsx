@@ -1,12 +1,16 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { auth } from '../../../../../auth';
 import { CourseEditor } from '../../../../../components/course-editor';
 import { RetentionCharts } from '../../../../../components/retention-charts';
 import { RosterControls } from '../../../../../components/roster-controls';
-import { apiFetch } from '../../../../../lib/api';
+import { ApiError, apiFetch, browserToken } from '../../../../../lib/api';
 import { PUBLIC_API_BASE_URL } from '../../../../../lib/config';
-import { browserToken } from '../../../../../lib/api';
+import { COURSE_STATUS_LABEL, ENROLLMENT_STATUS_LABEL } from '../../../../../lib/labels';
+import { authHref } from '../../../../../lib/safe-next';
+
+export const metadata: Metadata = { title: 'Edit course' };
 
 interface EditableCourse {
   id: string;
@@ -34,7 +38,7 @@ interface EditableCourse {
         height: number;
         renditions: unknown;
         lastError: string | null;
-        jobs: { status: string; attempts: number; lastError: string | null }[];
+        jobs: { status: string; attempts: number; maxAttempts: number }[];
       } | null;
     }[];
   }[];
@@ -59,7 +63,7 @@ interface Analytics {
 
 interface RosterRow {
   id: string;
-  status: string;
+  status: 'ACTIVE' | 'REVOKED' | 'COMPLETED';
   enrolledAt: string;
   student: { id: string; name: string | null; email: string };
   completedLessons: number;
@@ -74,7 +78,7 @@ export default async function InstructorCoursePage({
 }) {
   const { courseId } = await params;
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user) redirect(authHref('/login', `/instructor/courses/${courseId}`));
   if (session.user.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') redirect('/');
 
   const [course, analytics, roster, token] = await Promise.all([
@@ -82,17 +86,22 @@ export default async function InstructorCoursePage({
     apiFetch<Analytics>(`/instructor/courses/${courseId}/analytics`),
     apiFetch<RosterRow[]>(`/instructor/courses/${courseId}/roster`),
     browserToken(),
-  ]);
+  ]).catch((error: unknown) => {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) notFound();
+    throw error;
+  });
 
   return (
     <main className="container-wide">
       <p className="mono muted">
-        <Link href="/instructor">Instructor</Link>
+        <Link href="/instructor">Your courses</Link>
       </p>
       <h1>{course.title}</h1>
       <p className="mono muted">
-        <span className={`badge badge-${course.status.toLowerCase()}`}>{course.status}</span>{' '}
-        <Link href={`/courses/${course.slug}`}>View public page</Link>
+        <span className={`badge badge-${course.status.toLowerCase()}`}>
+          {COURSE_STATUS_LABEL[course.status]}
+        </span>{' '}
+        <Link href={`/courses/${course.slug}`}>See it as a student</Link>
       </p>
 
       <CourseEditor course={course} apiBaseUrl={PUBLIC_API_BASE_URL} token={token ?? ''} />
@@ -118,15 +127,18 @@ export default async function InstructorCoursePage({
 
       <h2 className="section-head">Roster</h2>
       {roster.length === 0 ? (
-        <p className="empty">Nobody is enrolled yet</p>
+        <p className="empty">
+          Nobody is enrolled yet.
+          {course.status === 'PUBLISHED' ? '' : ' Publish the course so students can join.'}
+        </p>
       ) : (
         <div className="table-wrap">
-          <table className="table" data-testid="roster">
+          <table className="table stack-table" data-testid="roster">
             <thead>
               <tr>
                 <th>Student</th>
                 <th>Status</th>
-                <th className="num">Progress</th>
+                <th className="num">Lessons done</th>
                 <th>Certificate</th>
                 <th>Access</th>
               </tr>
@@ -143,18 +155,23 @@ export default async function InstructorCoursePage({
                     <br />
                     <span className="mono muted">{row.student.email}</span>
                   </td>
-                  <td>
-                    <span className={`badge badge-${row.status.toLowerCase()}`}>{row.status}</span>
+                  <td data-label="Status">
+                    <span className={`badge badge-${row.status.toLowerCase()}`}>
+                      {ENROLLMENT_STATUS_LABEL[row.status]}
+                    </span>
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Lessons done">
                     {row.completedLessons}/{row.lessonCount}
                   </td>
-                  <td className="mono">{row.certificateSerial ?? '—'}</td>
-                  <td>
+                  <td className="mono" data-label="Certificate">
+                    {row.certificateSerial ?? '—'}
+                  </td>
+                  <td data-label="Access">
                     <RosterControls
                       enrollmentId={row.id}
                       courseId={course.id}
                       status={row.status}
+                      studentLabel={row.student.name ?? row.student.email}
                     />
                   </td>
                 </tr>

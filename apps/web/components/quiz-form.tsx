@@ -2,6 +2,7 @@
 
 import type { QuizAttemptResult, StudentQuiz } from '@lms/shared/client';
 import { useState } from 'react';
+import { SignedOutError, tokenFetch, type TokenSource } from '../lib/api-token';
 
 /**
  * The quiz.
@@ -19,7 +20,7 @@ import { useState } from 'react';
 export function QuizForm({
   lessonId,
   quiz,
-  token,
+  tokens,
   apiBaseUrl,
   bestScorePercent,
   alreadyPassed,
@@ -27,7 +28,7 @@ export function QuizForm({
 }: {
   lessonId: string;
   quiz: StudentQuiz;
-  token: string;
+  tokens: TokenSource;
   apiBaseUrl: string;
   bestScorePercent: number | null;
   alreadyPassed: boolean;
@@ -38,8 +39,16 @@ export function QuizForm({
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** How many blank answers the person has already been warned about. */
+  const [warned, setWarned] = useState(0);
 
   const verdict = new Map(result?.outcomes.map((outcome) => [outcome.questionId, outcome.correct]));
+
+  const blank = quiz.questions.filter((question) =>
+    question.kind === 'SHORT_TEXT'
+      ? !texts[question.id]?.trim()
+      : !choices[question.id]?.length,
+  ).length;
 
   const toggle = (questionId: string, choiceId: string, multi: boolean): void => {
     setChoices((current) => {
@@ -56,6 +65,11 @@ export function QuizForm({
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
+    // An attempt is recorded, so a blank answer is confirmed once before it is sent.
+    if (blank > 0 && warned !== blank) {
+      setWarned(blank);
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -64,18 +78,25 @@ export function QuizForm({
           ? { questionId: question.id, text: texts[question.id] ?? '' }
           : { questionId: question.id, choiceIds: choices[question.id] ?? [] },
       );
-      const response = await fetch(`${apiBaseUrl}/lessons/${lessonId}/quiz`, {
+      const response = await tokenFetch(tokens, `${apiBaseUrl}/lessons/${lessonId}/quiz`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ answers }),
       });
-      if (!response.ok) {
-        setError('Could not submit the quiz. Try again.');
+      if (response.status === 403) {
+        setError('You no longer have access to this quiz.');
         return;
       }
+      if (!response.ok) throw new Error(`The quiz was refused with ${response.status}`);
       const graded = (await response.json()) as QuizAttemptResult;
       setResult(graded);
+      setWarned(0);
       if (graded.passed) onPassed();
+    } catch (cause) {
+      setError(
+        cause instanceof SignedOutError
+          ? cause.message
+          : 'The quiz could not be sent. Your answers are still here: try again.',
+      );
     } finally {
       setPending(false);
     }
@@ -95,8 +116,14 @@ export function QuizForm({
         const className =
           result === null ? 'question' : `question ${state ? 'correct' : 'incorrect'}`;
         return (
-          <div key={question.id} className={className} data-testid="question">
-            <p>
+          <div
+            key={question.id}
+            className={className}
+            role="group"
+            aria-labelledby={`prompt-${question.id}`}
+            data-testid="question"
+          >
+            <p id={`prompt-${question.id}`}>
               {question.prompt}
               <span className="points">
                 {question.points} {question.points === 1 ? 'point' : 'points'}
@@ -115,6 +142,9 @@ export function QuizForm({
             {question.kind === 'SHORT_TEXT' ? (
               <input
                 value={texts[question.id] ?? ''}
+                aria-labelledby={`prompt-${question.id}`}
+                autoComplete="off"
+                maxLength={500}
                 onChange={(event) =>
                   setTexts((current) => ({ ...current, [question.id]: event.target.value }))
                 }
@@ -138,18 +168,37 @@ export function QuizForm({
         );
       })}
 
-      {error ? <p className="notice">{error}</p> : null}
+      {error ? (
+        <p className="notice" role="alert" data-testid="quiz-error">
+          {error}
+        </p>
+      ) : null}
+
+      {blank > 0 && warned === blank ? (
+        <p className="notice" role="alert" data-testid="quiz-blank">
+          {blank} of {quiz.questions.length} questions{' '}
+          {blank === 1 ? 'has' : 'have'} no answer. Fill them in, or send it as it is.
+        </p>
+      ) : null}
 
       {result ? (
-        <div className="mt-6" data-testid="quiz-result" data-passed={String(result.passed)}>
+        <div className="mt-6" role="status" data-testid="quiz-result" data-passed={String(result.passed)}>
           <span className={`score ${result.passed ? 'pass' : 'fail'}`}>{result.scorePercent}%</span>
-          <p className="mono muted">{result.passed ? 'Passed' : 'Not passed — try again'}</p>
+          <p className="mono muted">{result.passed
+              ? 'Passed'
+              : `Not passed. You need ${quiz.passingScore}%, and you can try as often as you like.`}</p>
         </div>
       ) : null}
 
       <p className="mt-6">
-        <button type="submit" className="btn btn-primary" disabled={pending} data-testid="submit-quiz">
-          {pending ? 'Grading…' : result ? 'Try again' : 'Submit'}
+        <button type="submit" className={result?.passed ? 'btn' : 'btn btn-primary'} disabled={pending} data-testid="submit-quiz">
+          {pending
+            ? 'Grading…'
+            : blank > 0 && warned === blank
+              ? 'Send anyway'
+              : result
+                ? 'Send again'
+                : 'Submit'}
         </button>
       </p>
     </form>

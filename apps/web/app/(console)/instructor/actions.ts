@@ -6,6 +6,8 @@ import { ApiError, apiFetch } from '../../../lib/api';
 
 export interface ActionState {
   error?: string;
+  /** Set after a success. A new object each time, so a form can react to every one. */
+  added?: true;
 }
 
 export async function createCourseAction(
@@ -42,7 +44,7 @@ export async function addModuleAction(
     return { error: error instanceof ApiError ? error.message : 'Could not add the module.' };
   }
   revalidatePath(`/instructor/courses/${courseId}`);
-  return {};
+  return { added: true };
 }
 
 export async function addLessonAction(
@@ -64,29 +66,44 @@ export async function addLessonAction(
     return { error: error instanceof ApiError ? error.message : 'Could not add the lesson.' };
   }
   revalidatePath(`/instructor/courses/${courseId}`);
-  return {};
+  return { added: true };
+}
+
+/** Run a change and say what went wrong, instead of letting the page fall over. */
+async function change(fallback: string, run: () => Promise<unknown>): Promise<ActionState> {
+  try {
+    await run();
+    return {};
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : fallback };
+  }
 }
 
 export async function setCourseStatusAction(
   courseId: string,
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED',
-): Promise<void> {
-  await apiFetch(`/instructor/courses/${courseId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  });
+): Promise<ActionState> {
+  const result = await change('Could not change the course. Try again.', () =>
+    apiFetch(`/instructor/courses/${courseId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  );
   // The public catalogue is cached with this tag, so publishing shows up
   // immediately rather than after the revalidation window.
-  updateTag('courses');
+  if (!result.error) updateTag('courses');
   revalidatePath(`/instructor/courses/${courseId}`);
+  return result;
 }
 
-export async function revokeAction(enrollmentId: string, courseId: string): Promise<void> {
-  await apiFetch(`/instructor/enrollments/${enrollmentId}/revoke`, { method: 'POST' });
+export async function setAccessAction(
+  enrollmentId: string,
+  courseId: string,
+  access: 'revoke' | 'reinstate',
+): Promise<ActionState> {
+  const result = await change('Could not change the access. Try again.', () =>
+    apiFetch(`/instructor/enrollments/${enrollmentId}/${access}`, { method: 'POST' }),
+  );
   revalidatePath(`/instructor/courses/${courseId}`);
-}
-
-export async function reinstateAction(enrollmentId: string, courseId: string): Promise<void> {
-  await apiFetch(`/instructor/enrollments/${enrollmentId}/reinstate`, { method: 'POST' });
-  revalidatePath(`/instructor/courses/${courseId}`);
+  return result;
 }

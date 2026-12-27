@@ -15,9 +15,12 @@ import { SubmitButton } from './submit-button';
 export function CertificatePanel({
   courseId,
   existingSerial,
+  ready,
 }: {
   courseId: string;
   existingSerial: string | null;
+  /** Every lesson is finished, so this is the next thing to do. */
+  ready: boolean;
 }) {
   const [state, action] = useActionState<CertificateState, FormData>(
     requestCertificateAction,
@@ -36,7 +39,7 @@ export function CertificatePanel({
             Download PDF
           </a>{' '}
           <Link href={`/verify/${state.serial}`} className="btn">
-            Verify
+            Public check page
           </Link>
         </p>
       </div>
@@ -46,12 +49,18 @@ export function CertificatePanel({
   return (
     <form action={action} className="mt-6">
       <input type="hidden" name="courseId" value={courseId} />
-      <SubmitButton pendingLabel="Checking…" testId="request-certificate">
+      <SubmitButton
+        className={ready ? 'btn btn-primary' : 'btn'}
+        pendingLabel="Checking…"
+        testId="request-certificate"
+      >
         Get certificate
       </SubmitButton>
       {state.error ? (
-        <div className="notice mt-4" data-testid="certificate-error">
-          {state.error}
+        <div className="notice mt-4" role="alert" data-testid="certificate-error">
+          {state.outstanding?.length
+            ? 'Finish these lessons to get your certificate:'
+            : state.error}
           {state.outstanding && state.outstanding.length > 0 ? (
             <ul data-testid="outstanding">
               {state.outstanding.map((title) => (

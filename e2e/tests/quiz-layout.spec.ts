@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { COURSE_SLUG, signIn, STUDENT } from './helpers';
+import { COURSE_SLUG, signIn, STUDENT, submitBlankQuiz } from './helpers';
 
 /**
  * The quiz was the screen the inherited design language hurt most, and none of
@@ -89,8 +89,7 @@ test.describe('quiz legibility', () => {
   test('grading says correct or incorrect in words, not only in colour', async ({ page }) => {
     // Submitting empty grades every question wrong, which is the state that has
     // to survive greyscale.
-    await page.getByTestId('submit-quiz').click();
-    await expect(page.getByTestId('quiz-result')).toBeVisible();
+    await submitBlankQuiz(page);
 
     const wrong = page.locator('.question.incorrect').first();
     await expect(wrong).toBeVisible();

@@ -74,6 +74,11 @@ test.describe('revoking access mid-playback', () => {
       // And so is a fresh manifest, so the player cannot recover by reloading.
       await studentPage.reload();
       await expect(studentPage.getByTestId('access-denied')).toBeVisible({ timeout: 30_000 });
+
+      // The course page says so too, and offers no Enroll button that would be refused.
+      await studentPage.getByRole('link', { name: 'Back to the course' }).click();
+      await expect(studentPage.getByTestId('access-revoked')).toBeVisible();
+      await expect(studentPage.getByTestId('enroll')).toHaveCount(0);
     } finally {
       await studentContext.close();
       await instructorContext.close();

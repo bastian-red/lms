@@ -162,11 +162,11 @@ accepts uploads and silently never produces a lesson.
 ## Tests
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test    # gate: 356 unit tests, no DB, no network, <5s
+pnpm lint && pnpm typecheck && pnpm test    # gate: 409 unit tests, no DB, no network, <5s
 node scripts/env-contract.mjs               # gate: turbo.json vs .env.example vs what the code reads
 ./scripts/dev-smoke.sh                      # boots `pnpm dev` and asserts the course page renders
-./scripts/integration.sh                    # 43 tests against real Postgres + Redis + ffmpeg
-./scripts/e2e.sh                            # 58 Playwright tests × chromium + firefox
+./scripts/integration.sh                    # 55 tests against real Postgres + Redis + ffmpeg
+./scripts/e2e.sh                            # 79 Playwright tests × chromium + firefox
 ./scripts/a11y-baseline.sh                  # record an accessibility baseline to /tmp
 ```
 

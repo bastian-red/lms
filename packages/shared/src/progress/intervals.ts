@@ -137,6 +137,30 @@ export function isLessonComplete(
   return coverageRatio(intervals, duration) >= threshold;
 }
 
+/** A break this short is a missed sample, not something the student skipped. */
+const RESUME_GAP_SECONDS = 2;
+
+/**
+ * Where to pick a lesson up again: the first second not watched yet.
+ *
+ * Read from the coverage and not from the last position, so somebody who jumped to the end
+ * and closed the tab comes back to the part they skipped. A lesson that is finished, or was
+ * never started, opens at the beginning.
+ */
+export function resumeAtSeconds(
+  intervals: Interval[],
+  duration: number,
+  threshold: number = DEFAULT_COMPLETION_THRESHOLD,
+): number {
+  if (isLessonComplete(intervals, duration, threshold)) return 0;
+  let position = 0;
+  for (const { start, end } of mergeIntervals(intervals)) {
+    if (start - position > RESUME_GAP_SECONDS) break;
+    position = Math.max(position, end);
+  }
+  return duration - position > RESUME_GAP_SECONDS ? position : 0;
+}
+
 export interface ApplyHeartbeatInput {
   /** Intervals already stored for this student and lesson. */
   stored: Interval[];

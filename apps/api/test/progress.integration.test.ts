@@ -112,6 +112,26 @@ describe('watch progress', () => {
     expect(response.status).toBe(403);
   });
 
+  it('says where to resume, and which lesson comes next', async () => {
+    type Course = { enrollment: { nextLesson: { id: string } | null; completedLessonIds: string[] } };
+    const playback = () =>
+      api<{ resumeAtSeconds: number }>(`/lessons/${fixture.videoLessonId}/playback`, { token });
+    const next = async () =>
+      (await api<Course>('/courses/adaptive-video-streaming', { token })).body.enrollment.nextLesson;
+
+    expect((await playback()).body.resumeAtSeconds).toBe(0);
+    // The preview lesson is the first of the course.
+    expect((await next())?.id).toBe(fixture.previewLessonId);
+
+    await beat([{ start: 0, end: 5 }]);
+    expect((await playback()).body.resumeAtSeconds).toBeCloseTo(5, 1);
+
+    await prisma.lessonProgress.create({
+      data: { userId: fixture.studentId, lessonId: fixture.previewLessonId, completed: true },
+    });
+    expect((await next())?.id).toBe(fixture.videoLessonId);
+  });
+
   it('persists coverage across beats and eventually completes', async () => {
     // Honest playback, sped up: each beat covers the ground the clock allows.
     // The budget floor (15s) is what makes this finish in a handful of requests

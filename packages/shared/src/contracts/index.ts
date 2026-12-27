@@ -97,6 +97,8 @@ export interface EnrollmentSummary {
   /** Fraction of the course's published lessons completed, 0-1. */
   progress: number;
   completedLessonIds: string[];
+  /** The first lesson that is not finished and can be opened. Null when there is none. */
+  nextLesson: { id: string; title: string } | null;
   certificateSerial: string | null;
 }
 
@@ -113,6 +115,10 @@ export interface LessonPlayback {
   renditions: { name: string; height: number; bitrateKbps: number }[];
   /** Seconds already covered by this student. */
   secondsWatched: number;
+  /** The first second not watched yet, where the player starts. */
+  resumeAtSeconds: number;
+  /** The share of the video, 0-100, that has to be watched to finish the lesson. */
+  completionPercent: number;
   completed: boolean;
   quiz: StudentQuiz | null;
   /** Best score so far, or null when never attempted. */
@@ -193,8 +199,8 @@ export interface CertificateVerification {
 
 /** No defaults here: zod 4 fills them in even under `.partial()`. */
 const courseFields = z.object({
-  title: z.string().trim().min(3).max(160),
-  summary: z.string().trim().min(3).max(300),
+  title: z.string().trim().min(3, 'Give the course a title of at least 3 letters.').max(160),
+  summary: z.string().trim().min(3, 'Write a summary of at least 3 letters.').max(300),
   description: z.string().trim().max(5_000),
 });
 
@@ -210,13 +216,13 @@ export const updateCourseSchema = courseFields.partial().extend({
 export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;
 
 export const createModuleSchema = z.object({
-  title: z.string().trim().min(1).max(160),
+  title: z.string().trim().min(1, 'Give the module a title.').max(160),
 });
 export type CreateModuleInput = z.infer<typeof createModuleSchema>;
 
 export const createLessonSchema = z.object({
   moduleId: z.string().min(1),
-  title: z.string().trim().min(1).max(160),
+  title: z.string().trim().min(1, 'Give the lesson a title.').max(160),
   kind: lessonKindSchema,
   isPreview: z.boolean().default(false),
 });

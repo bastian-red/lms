@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { COURSE_SLUG, signIn, STUDENT } from './helpers';
+import { COURSE_SLUG, signIn, STUDENT, submitBlankQuiz } from './helpers';
 
 /**
  * The student-facing half of properties 4 and 5.
@@ -35,7 +35,7 @@ test.describe('quizzes and certificates', () => {
     // submit everything else blank.
     const firstChoice = page.locator('[data-testid^="choice-"]').first();
     await firstChoice.check();
-    await page.getByTestId('submit-quiz').click();
+    await submitBlankQuiz(page);
 
     const result = page.getByTestId('quiz-result');
     await expect(result).toBeVisible();

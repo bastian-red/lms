@@ -12,7 +12,11 @@ export function CreateCourseForm() {
     <details className="card" data-testid="create-course">
       <summary className="mono">New course</summary>
       <form action={action} onSubmit={keepFields(action)}>
-        {state.error ? <p className="notice">{state.error}</p> : null}
+        {state.error ? (
+          <p className="notice" role="alert">
+            {state.error}
+          </p>
+        ) : null}
         <label>
           Title
           <input name="title" required minLength={3} maxLength={160} data-testid="course-title" />

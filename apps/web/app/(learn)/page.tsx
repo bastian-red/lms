@@ -31,42 +31,41 @@ export default async function CatalogPage() {
   return (
     <main className="container">
       <section className="hero">
-        {/* The eyebrow is content and lives in the markup. It used to be a CSS
-            `content: '// SHOP'` inherited from an e-commerce template, which
-            rendered literally above the heading on this page. The `//` went
-            with the design language it belonged to. */}
-        <span className="eyebrow">Courses</span>
         <h1>Learn it properly</h1>
         <p>
-          Adaptive HLS with AES-128 encrypted segments, keys handed out per request, and progress
-          measured from what you actually watched.
+          Video courses with quizzes. Your progress counts what you really watched, so a finished
+          course, and its certificate, mean something.
         </p>
       </section>
 
       {courses.length === 0 ? (
-        <p className="empty">No published courses yet</p>
+        <p className="empty">No courses yet. Come back soon.</p>
       ) : (
-        <div className="courses" data-testid="course-list">
-          {courses.map((course) => (
-            <article key={course.id} className="course-card">
-              <h3>
-                <Link href={`/courses/${course.slug}`}>{course.title}</Link>
-              </h3>
-              <p>{course.summary}</p>
-              <div className="course-meta">
-                <span>
-                  <strong>{course.lessonCount}</strong> lessons
-                </span>
-                <span>
-                  <strong>{formatDuration(course.totalDurationSeconds)}</strong> video
-                </span>
-                <span>
-                  <strong>{course.enrolledCount}</strong> enrolled
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
+        <section>
+          <h2 className="sr-only">Courses</h2>
+          <div className="courses" data-testid="course-list">
+            {courses.map((course) => (
+              <article key={course.id} className="course-card">
+                <h3>
+                  <Link href={`/courses/${course.slug}`}>{course.title}</Link>
+                </h3>
+                <p>{course.summary}</p>
+                <div className="course-meta">
+                  <span>
+                    <strong>{course.lessonCount}</strong>{' '}
+                    {course.lessonCount === 1 ? 'lesson' : 'lessons'}
+                  </span>
+                  <span>
+                    <strong>{formatDuration(course.totalDurationSeconds)}</strong> video
+                  </span>
+                  <span>
+                    <strong>{course.enrolledCount}</strong> enrolled
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
     </main>
   );

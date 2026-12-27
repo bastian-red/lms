@@ -1,13 +1,18 @@
 import type { CourseSummary } from '@lms/shared/client';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../auth';
 import { CreateCourseForm } from '../../../components/create-course-form';
 import { apiFetch } from '../../../lib/api';
+import { COURSE_STATUS_LABEL } from '../../../lib/labels';
+import { authHref } from '../../../lib/safe-next';
+
+export const metadata: Metadata = { title: 'Your courses' };
 
 export default async function InstructorPage() {
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user) redirect(authHref('/login', '/instructor'));
   if (session.user.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') redirect('/');
 
   const courses = await apiFetch<CourseSummary[]>('/instructor/courses');
@@ -39,10 +44,10 @@ export default async function InstructorPage() {
 
       <h2>Your courses</h2>
       {courses.length === 0 ? (
-        <p className="empty">No courses yet</p>
+        <p className="empty">No courses yet. Open “New course” above to write the first one.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table" data-testid="instructor-courses">
+          <table className="table stack-table" data-testid="instructor-courses">
             <thead>
               <tr>
                 <th>Title</th>
@@ -57,13 +62,17 @@ export default async function InstructorPage() {
                   <td>
                     <Link href={`/instructor/courses/${course.id}`}>{course.title}</Link>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span className={`badge badge-${course.status.toLowerCase()}`}>
-                      {course.status}
+                      {COURSE_STATUS_LABEL[course.status]}
                     </span>
                   </td>
-                  <td className="num">{course.lessonCount}</td>
-                  <td className="num">{course.enrolledCount}</td>
+                  <td className="num" data-label="Lessons">
+                    {course.lessonCount}
+                  </td>
+                  <td className="num" data-label="Students">
+                    {course.enrolledCount}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ADMIN, COURSE_SLUG, INSTRUCTOR, signIn, STUDENT } from './helpers';
+import {
+  ADMIN,
+  COURSE_SLUG,
+  INSTRUCTOR,
+  PREVIEW_LESSON,
+  signIn,
+  STUDENT,
+  submitBlankQuiz,
+} from './helpers';
 
 /**
  * Accessibility, measured rather than asserted by eye.
@@ -58,7 +66,7 @@ const ROUTES: RouteCase[] = [
     path: `/courses/${COURSE_SLUG}`,
     as: STUDENT,
     prepare: async (page) => {
-      await page.getByTestId('continue').click();
+      await page.getByRole('link', { name: PREVIEW_LESSON }).click();
       await expect(page.getByTestId('lesson-video')).toBeVisible();
     },
   },
@@ -81,8 +89,7 @@ const ROUTES: RouteCase[] = [
       // Submit empty: every question comes back wrong, which is the state that
       // has to stay legible. Grading an all-wrong attempt is the worst case for
       // a colour-only pass/fail signal.
-      await page.getByTestId('submit-quiz').click();
-      await expect(page.getByTestId('quiz-result')).toBeVisible();
+      await submitBlankQuiz(page);
     },
   },
   {
@@ -105,6 +112,7 @@ const ROUTES: RouteCase[] = [
     },
   },
   { name: 'admin', path: '/admin', as: ADMIN },
+  { name: 'not found', path: '/nothing-here' },
 ];
 
 const findings: Record<string, unknown> = {};

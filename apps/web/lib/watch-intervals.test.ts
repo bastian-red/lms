@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drain, emptySampler, sample, type SamplerState } from './watch-intervals';
+import { drain, emptySampler, requeue, sample, type SamplerState } from './watch-intervals';
 
 /** Feed a sequence of [position, playing] samples. */
 function feed(steps: [number, boolean][]): SamplerState {
@@ -136,5 +136,26 @@ describe('drain', () => {
 
   it('returns nothing for a lesson that was never played', () => {
     expect(drain(emptySampler()).intervals).toEqual([]);
+  });
+});
+
+describe('requeue', () => {
+  it('sends an interval again when the request that carried it failed', () => {
+    const { intervals, state } = drain(
+      feed([
+        [0, true],
+        [2, true],
+      ]),
+    );
+    const next = sample(requeue(state, intervals), 4, true);
+    expect(requeue(emptySampler(), drain(next).intervals).pending).toEqual([{ start: 0, end: 4 }]);
+  });
+
+  it('never holds more than one report can carry', () => {
+    const many = Array.from({ length: 80 }, (_, index) => ({
+      start: index * 10,
+      end: index * 10 + 5,
+    }));
+    expect(requeue(emptySampler(), many).pending).toHaveLength(60);
   });
 });

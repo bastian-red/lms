@@ -98,7 +98,7 @@ export class InstructorService {
                     jobs: {
                       orderBy: { createdAt: 'desc' },
                       take: 1,
-                      select: { status: true, attempts: true, lastError: true, availableAt: true },
+                      select: { status: true, attempts: true, maxAttempts: true },
                     },
                   },
                 },

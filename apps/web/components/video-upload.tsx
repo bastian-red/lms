@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import type { TokenSource } from '../lib/api-token';
 
 /**
  * Direct-to-API upload with a real progress bar.
@@ -17,23 +18,35 @@ import { useState } from 'react';
 export function VideoUpload({
   lessonId,
   apiBaseUrl,
-  token,
+  tokens,
   lessonTitle,
+  replaces,
 }: {
   lessonId: string;
   apiBaseUrl: string;
-  token: string;
+  tokens: TokenSource;
   /** Which lesson this uploads to. The editor lists several at once, so
       "Choose file" alone does not say which one a screen reader is on. */
   lessonTitle: string;
+  /** A new file takes the place of a video that already plays. */
+  replaces: boolean;
 }) {
   const router = useRouter();
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const upload = (file: File): void => {
+  const upload = async (file: File): Promise<void> => {
     setError(null);
     setPercent(0);
+
+    let token: string;
+    try {
+      token = await tokens.fresh();
+    } catch (cause) {
+      setPercent(null);
+      setError(cause instanceof Error ? cause.message : 'Upload failed. Try again.');
+      return;
+    }
 
     const body = new FormData();
     body.append('file', file);
@@ -48,9 +61,8 @@ export function VideoUpload({
     request.addEventListener('load', () => {
       setPercent(null);
       if (request.status >= 200 && request.status < 300) {
-        // The transcode is now queued. Refreshing shows PENDING immediately, and
-        // the instructor polls by reloading — a websocket for a job that takes
-        // minutes would be a lot of machinery for very little.
+        // The transcode is now queued. This shows the first step, and the editor
+        // keeps asking until the video is ready or has failed.
         router.refresh();
         return;
       }
@@ -71,8 +83,9 @@ export function VideoUpload({
 
   return (
     <div className="mt-2">
-      <label className="sr-only" htmlFor={`upload-input-${lessonId}`}>
-        Upload video for {lessonTitle}
+      <label htmlFor={`upload-input-${lessonId}`}>
+        {replaces ? 'Replace the video' : 'Upload a video'}
+        <span className="sr-only"> of {lessonTitle}</span> (MP4, MOV, MKV or WebM)
       </label>
       <input
         id={`upload-input-${lessonId}`}
@@ -82,13 +95,15 @@ export function VideoUpload({
         disabled={percent !== null}
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) upload(file);
+          // Cleared, so choosing the same file again after a failure still counts.
+          event.target.value = '';
+          if (file) void upload(file);
         }}
       />
       {percent !== null ? (
         <div className="mt-2">
           <div className="progress-line">
-            <span>Uploading…</span>
+            <span>{percent < 100 ? 'Uploading…' : 'Uploaded. Saving…'}</span>
             <b>{percent}%</b>
           </div>
           {/* role=progressbar so the percentage is announced, not just drawn. */}
@@ -105,7 +120,7 @@ export function VideoUpload({
         </div>
       ) : null}
       {error ? (
-        <p className="job-error" data-testid={`upload-error-${lessonId}`}>
+        <p className="job-error" role="alert" data-testid={`upload-error-${lessonId}`}>
           {error}
         </p>
       ) : null}

@@ -4,9 +4,13 @@ import { updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../lib/api';
 
-/** Enroll and go straight to the first lesson. */
-export async function enrollAction(courseId: string, slug: string): Promise<void> {
-  await apiFetch(`/courses/${courseId}/enroll`, { method: 'POST' });
+/** Enroll and show the course again, now with its first lesson to open. */
+export async function enrollAction(courseId: string, slug: string): Promise<{ error: string }> {
+  try {
+    await apiFetch(`/courses/${courseId}/enroll`, { method: 'POST' });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : 'Could not enroll. Try again.' };
+  }
   // The catalogue shows enrolment counts, so publishing a new enrolment
   // invalidates exactly that tag rather than the whole cache.
   updateTag('courses');
@@ -43,6 +47,9 @@ export async function requestCertificateAction(
       const body = error.body as { outstanding?: string[] } | undefined;
       return { error: error.message, outstanding: body?.outstanding ?? [] };
     }
-    return { error: error instanceof Error ? error.message : 'Could not issue the certificate.' };
+    return {
+      error:
+        error instanceof ApiError ? error.message : 'Could not issue the certificate. Try again.',
+    };
   }
 }

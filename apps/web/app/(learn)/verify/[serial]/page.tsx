@@ -1,5 +1,8 @@
 import type { CertificateVerification } from '@lms/shared/client';
+import type { Metadata } from 'next';
 import { publicApiFetch } from '../../../../lib/api';
+
+export const metadata: Metadata = { title: 'Certificate check' };
 
 /**
  * Public certificate check.
@@ -24,9 +27,9 @@ export default async function VerifyPage({ params }: { params: Promise<{ serial:
       >
         {result.valid ? (
           <>
-            <p className="mono muted">Valid</p>
+            <p className="mono muted">✓ This certificate is real</p>
             <p className="verify-name">{result.studentName}</p>
-            <p>{result.courseTitle}</p>
+            <p>finished {result.courseTitle}</p>
             <p className="mono muted">
               Issued {result.issuedAt ? result.issuedAt.slice(0, 10) : ''} · {result.serial}
             </p>
@@ -34,7 +37,10 @@ export default async function VerifyPage({ params }: { params: Promise<{ serial:
         ) : (
           <>
             <p className="mono muted">No match</p>
-            <p>No certificate has been issued with this serial.</p>
+            <p>
+              No certificate has the serial <span className="mono">{result.serial || serial}</span>.
+              Check it against the one printed on the document.
+            </p>
           </>
         )}
       </div>

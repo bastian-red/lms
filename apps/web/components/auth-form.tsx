@@ -9,6 +9,8 @@ import { SubmitButton } from './submit-button';
 interface Props {
   mode: 'login' | 'signup';
   action: (state: FormState, formData: FormData) => Promise<FormState>;
+  /** Where to go afterwards. */
+  next: string | null;
 }
 
 /**
@@ -27,15 +29,16 @@ function strengthSegments(password: string): { filled: number; label: string } {
   return { filled: 4, label: 'Strong' };
 }
 
-export function AuthForm({ mode, action }: Props) {
+export function AuthForm({ mode, action, next }: Props) {
   const [state, formAction] = useActionState<FormState, FormData>(action, {});
   const [password, setPassword] = useState('');
   const meter = strengthSegments(password);
 
   return (
     <form action={formAction} onSubmit={keepFields(formAction)}>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       {state.error ? (
-        <p className="notice" data-testid="auth-error">
+        <p className="notice" role="alert" data-testid="auth-error">
           {state.error}
         </p>
       ) : null}
@@ -84,7 +87,8 @@ export function AuthForm({ mode, action }: Props) {
               ))}
             </div>
             <span className="strength-label" data-testid="strength-label">
-              {meter.label}
+              {meter.label ||
+                `At least ${MIN_PASSWORD_LENGTH} characters. A short phrase works well.`}
             </span>
           </div>
           {/* Hidden from layout and from assistive tech, still in the DOM: a

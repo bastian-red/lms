@@ -67,9 +67,8 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'LMS',
-  description:
-    'A learning platform with AES-128 encrypted adaptive streaming and progress that cannot be faked.',
+  title: { default: 'LMS', template: '%s · LMS' },
+  description: 'Video courses with quizzes and certificates that anyone can check.',
 };
 
 /**
