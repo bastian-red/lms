@@ -20,7 +20,7 @@ jobs:
   # job that might be skipped.
   secrets:
     name: Secret scan
-    uses: bastian-red/ci-workflows/.github/workflows/gitleaks.yml@bc1cdc85d9c985f941a20ca669e0f785ed5f5ad3 # v1.0.0
+    uses: bastian-red/ci-workflows/.github/workflows/gitleaks.yml@cd2bc3f3753c0db976121a293832de0d1182e7b2 # v1.2.0
 
   gate:
     name: Lint, typecheck, unit tests
