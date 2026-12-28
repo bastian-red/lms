@@ -165,7 +165,7 @@ accepts uploads and silently never produces a lesson.
 pnpm lint && pnpm typecheck && pnpm test    # gate: 414 unit tests, no DB, no network, <5s
 node scripts/env-contract.mjs               # gate: turbo.json vs .env.example vs what the code reads
 ./scripts/dev-smoke.sh                      # boots `pnpm dev` and asserts the course page renders
-./scripts/integration.sh                    # 55 tests against real Postgres + Redis + ffmpeg
+./scripts/integration.sh                    # 60 tests against real Postgres + Redis + ffmpeg
 ./scripts/e2e.sh                            # 79 Playwright tests × chromium + firefox
 ./scripts/a11y-baseline.sh                  # record an accessibility baseline to /tmp
 ```
@@ -332,9 +332,12 @@ has no session store, no cookie parsing and no CSRF surface.
 
 **Rate limits.** Pages are rendered on the web server, so everybody reaches the API from one
 address. A signed-in person is therefore counted by their verified token
-(`RATE_LIMIT_USER`, 300 reads a minute), and the public reads behind a page have a wide budget
-per address (`RATE_LIMIT_PAGE`, 600). Sign-up and login allow 5 a minute per address, and every
-write keeps the global 120.
+(`RATE_LIMIT_USER`, 300 reads a minute), and a visitor by their own address, which the web server
+signs (`packages/shared/src/server/client-address.ts`) because anybody can write
+`x-forwarded-for`. Public reads behind a page allow 600 a minute (`RATE_LIMIT_PAGE`), sign-up and
+login 10, and every write keeps the global 120. Sign-ins to one account are also counted together,
+20 in fifteen minutes from any address: past that the account waits, and is never locked. Without
+Redis the counts are kept in the API process (`apps/api/test/outage.integration.test.ts`).
 
 **Backend is CommonJS.** NestJS resolves constructor dependencies from the type
 metadata `emitDecoratorMetadata` writes at compile time, and an `import type`

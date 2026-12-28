@@ -3,7 +3,10 @@ import { notificationsConfigFromEnv, type NotificationsConfig } from '@lms/notif
 
 export interface RateLimits {
   global: number;
+  /** Signup and login, per visitor: the brute-force surface. */
   auth: number;
+  /** Sign-ins to one account, from anywhere, per fifteen minutes. */
+  account: number;
   /**
    * Media routes get their own budget. A ten-minute lesson at four-second
    * segments is ~150 requests plus a key fetch, and a shared office address
@@ -13,8 +16,8 @@ export interface RateLimits {
    */
   media: number;
   /**
-   * Public reads the web app makes on its server to render a page. All visitors arrive from
-   * that one address, so the global budget would be shared by the whole site.
+   * Public reads the web app makes on its server to render a page. The cached ones belong to
+   * no visitor and arrive from that one address, so the site shares this budget.
    */
   page: number;
   /** Reads on a signed-in route, per user and not per IP. */
@@ -67,7 +70,8 @@ function ratioFromEnv(value: string | undefined, fallback: number): number {
 export function rateLimitsFromEnv(env: NodeJS.ProcessEnv = process.env): RateLimits {
   return {
     global: intFromEnv(env.RATE_LIMIT_GLOBAL, 120),
-    auth: intFromEnv(env.RATE_LIMIT_AUTH, 5),
+    auth: intFromEnv(env.RATE_LIMIT_AUTH, 10),
+    account: intFromEnv(env.RATE_LIMIT_ACCOUNT, 20),
     media: intFromEnv(env.RATE_LIMIT_MEDIA, 2_000),
     page: intFromEnv(env.RATE_LIMIT_PAGE, 600),
     user: intFromEnv(env.RATE_LIMIT_USER, 300),

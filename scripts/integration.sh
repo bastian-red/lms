@@ -54,6 +54,7 @@ export API_BASE_URL="${API_BASE_URL:-http://localhost:${API_PORT}}"
 # to make a test pass.
 export RATE_LIMIT_GLOBAL=100000
 export RATE_LIMIT_AUTH=100000
+export RATE_LIMIT_ACCOUNT=100000
 export RATE_LIMIT_MEDIA=100000
 
 # ffmpeg is not optional for this lane: it is what the media tests are testing.

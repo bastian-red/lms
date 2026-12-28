@@ -1,8 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    // Still emits CommonJS. The `Node` resolver cannot see a subpath in `exports`, and
+    // `@lms/shared/server` is one: it keeps node:crypto out of the browser bundle.
+    "module": "Node16",
+    "moduleResolution": "Node16",
     "target": "ES2022",
     "lib": ["ES2022"],
     "types": ["node"],

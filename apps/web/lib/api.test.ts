@@ -1,3 +1,4 @@
+import { CLIENT_ADDRESS_HEADER, verifyClientAddress } from '@lms/shared/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // `lib/api.ts` imports `auth` at module scope for the authenticated helpers,
@@ -8,6 +9,12 @@ vi.mock('../auth', () => ({
   auth: vi.fn().mockResolvedValue(null),
   signOut: vi.fn(),
 }));
+
+// The visitor of an anonymous call, which only exists inside a request.
+vi.mock('next/headers', () => ({
+  headers: vi.fn().mockResolvedValue(new Headers({ 'x-forwarded-for': '203.0.113.7' })),
+}));
+vi.stubEnv('AUTH_SECRET', 'a-test-secret-of-sufficient-length');
 
 // Values come from a dynamic import so the mock above is registered first. The
 // type comes from a static `import type`, which is erased at compile time and
@@ -91,6 +98,17 @@ describe('cachedApiFetch', () => {
 });
 
 describe('publicApiFetch', () => {
+  it('says who the visitor is, so everybody does not share one budget', async () => {
+    const spy = mockFetch({ json: async () => ({ ok: true }) });
+
+    await publicApiFetch('/auth/login');
+
+    const { headers } = spy.mock.calls[0][1] as { headers: Record<string, string> };
+    expect(
+      verifyClientAddress(headers[CLIENT_ADDRESS_HEADER], 'a-test-secret-of-sufficient-length'),
+    ).toBe('203.0.113.7');
+  });
+
   it('opts out of the cache, because it is used for per-request reads', async () => {
     const spy = mockFetch({ json: async () => ({ ok: true }) });
 

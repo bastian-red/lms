@@ -62,6 +62,7 @@ export NEXT_PUBLIC_API_BASE_URL="$API_BASE_URL"
 # the suite drives several. Production keeps the defaults in .env.example.
 export RATE_LIMIT_GLOBAL=100000
 export RATE_LIMIT_AUTH=100000
+export RATE_LIMIT_ACCOUNT=100000
 export RATE_LIMIT_MEDIA=100000
 
 for binary in "${FFMPEG_PATH:-ffmpeg}" "${FFPROBE_PATH:-ffprobe}"; do

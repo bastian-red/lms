@@ -1,5 +1,6 @@
 import type { Role } from '@lms/shared/client';
 import jwt from 'jsonwebtoken';
+import { authSecret } from './config';
 
 /**
  * Mint the short-lived HS256 token the API verifies with the shared AUTH_SECRET.
@@ -10,9 +11,7 @@ import jwt from 'jsonwebtoken';
  * check without a second round trip to the database.
  */
 export function mintServiceToken(userId: string, email: string, role: Role): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error('AUTH_SECRET is not set');
-  return jwt.sign({ sub: userId, email, role }, secret, {
+  return jwt.sign({ sub: userId, email, role }, authSecret(), {
     algorithm: 'HS256',
     expiresIn: '5m',
   });

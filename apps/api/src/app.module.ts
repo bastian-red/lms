@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { AuthController } from './auth/auth.controller';
@@ -13,6 +12,7 @@ import { CatalogController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
 import { CertificatesController } from './certificates/certificates.controller';
 import { CertificatesService } from './certificates/certificates.service';
+import { throttlerOptions } from './common/throttle';
 import { CONFIG, RATE_LIMITS, type AppConfig } from './config/config';
 import { CoreModule } from './core/core.module';
 import { EnrollmentService } from './enrollment/enrollment.service';
@@ -34,10 +34,8 @@ import { RedisService } from './redis/redis.service';
     // With memory storage, running two containers doubles everyone's allowance.
     ThrottlerModule.forRootAsync({
       inject: [CONFIG, RedisService],
-      useFactory: (config: AppConfig, redis: RedisService) => ({
-        throttlers: [{ name: 'default', limit: config.rateLimits.global, ttl: 60_000 }],
-        storage: new ThrottlerStorageRedisService(redis.client),
-      }),
+      useFactory: (config: AppConfig, redis: RedisService) =>
+        throttlerOptions(config.rateLimits, redis.client),
     }),
   ],
   controllers: [

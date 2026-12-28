@@ -1,5 +1,7 @@
+import { visitorHeaders } from '@lms/shared/server';
+import { headers as requestHeaders } from 'next/headers';
 import { auth } from '../auth';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, authSecret } from './config';
 
 export class ApiError extends Error {
   constructor(
@@ -44,7 +46,11 @@ async function parse<T>(response: Response): Promise<T> {
 export async function publicApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init.headers ?? {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...visitorHeaders(await requestHeaders(), authSecret()),
+      ...(init.headers ?? {}),
+    },
     cache: 'no-store',
   });
   return parse<T>(response);
@@ -95,7 +101,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
  */
 export async function optionalApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = await auth();
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    ...visitorHeaders(await requestHeaders(), authSecret()),
+  };
   if (session?.user) {
     const { mintServiceToken } = await import('./service-token');
     headers.authorization = `Bearer ${mintServiceToken(
