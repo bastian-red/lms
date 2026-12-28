@@ -247,17 +247,52 @@ export class InstructorService {
     }
   }
 
-  /** Replace a lesson's quiz. */
-  async upsertQuiz(actorId: string, lessonId: string, input: UpsertQuizInput) {
+  private async ownQuizLesson(actorId: string, lessonId: string) {
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: lessonId },
-      select: { id: true, kind: true, module: { select: { course: { select: { instructorId: true } } } } },
+      select: {
+        id: true,
+        title: true,
+        kind: true,
+        module: { select: { course: { select: { id: true, title: true, instructorId: true } } } },
+      },
     });
     if (!lesson) throw new NotFoundException('Lesson not found');
-    if (lesson.module.course.instructorId !== actorId) {
-      throw new ForbiddenException('Not your course');
-    }
+    const { course } = lesson.module;
+    if (course.instructorId !== actorId) throw new ForbiddenException('Not your course');
     if (lesson.kind !== 'QUIZ') throw new BadRequestException('This lesson is not a quiz');
+    return { id: lesson.id, title: lesson.title, courseId: course.id, courseTitle: course.title };
+  }
+
+  /** A lesson's quiz as its author wrote it, answers included. */
+  async quiz(actorId: string, lessonId: string) {
+    const lesson = await this.ownQuizLesson(actorId, lessonId);
+    const row = await this.prisma.quiz.findUnique({
+      where: { lessonId },
+      select: {
+        title: true,
+        passingScore: true,
+        _count: { select: { attempts: true } },
+        questions: {
+          orderBy: { position: 'asc' },
+          select: {
+            kind: true,
+            prompt: true,
+            points: true,
+            acceptedAnswers: true,
+            choices: { orderBy: { position: 'asc' }, select: { label: true, isCorrect: true } },
+          },
+        },
+      },
+    });
+    if (!row) return { lesson, quiz: null, attempts: 0 };
+    const { _count, ...quiz } = row;
+    return { lesson, quiz, attempts: _count.attempts };
+  }
+
+  /** Replace a lesson's quiz. */
+  async upsertQuiz(actorId: string, lessonId: string, input: UpsertQuizInput) {
+    await this.ownQuizLesson(actorId, lessonId);
 
     for (const question of input.questions) {
       if (question.kind === 'SHORT_TEXT') {

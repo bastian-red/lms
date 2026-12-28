@@ -86,6 +86,10 @@ export function QuizForm({
         setError('You no longer have access to this quiz.');
         return;
       }
+      if (response.status === 409) {
+        setError('The instructor changed this quiz while you had it open. Reload to see the new one.');
+        return;
+      }
       if (!response.ok) throw new Error(`The quiz was refused with ${response.status}`);
       const graded = (await response.json()) as QuizAttemptResult;
       setResult(graded);

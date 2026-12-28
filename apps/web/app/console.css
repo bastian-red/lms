@@ -173,3 +173,25 @@
 [data-surface='console'] .lesson-row:first-of-type {
   border-top: none;
 }
+
+/* The quiz editor. One card per question, one line per choice. */
+.quiz-editor > * + * {
+  margin-top: var(--s-4);
+}
+.quiz-editor fieldset {
+  min-width: 0;
+}
+.quiz-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-2) 0;
+}
+/* A text input is as wide as it likes unless it is told it may shrink. */
+.quiz-choice input:not([type]) {
+  flex: 1;
+  min-width: 0;
+}
+.quiz-choice .btn {
+  flex: none;
+}

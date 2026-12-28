@@ -1,5 +1,6 @@
 'use server';
 
+import type { UpsertQuizInput } from '@lms/shared';
 import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../../../lib/api';
@@ -92,6 +93,21 @@ export async function setCourseStatusAction(
   // The public catalogue is cached with this tag, so publishing shows up
   // immediately rather than after the revalidation window.
   if (!result.error) updateTag('courses');
+  revalidatePath(`/instructor/courses/${courseId}`);
+  return result;
+}
+
+export async function saveQuizAction(
+  courseId: string,
+  lessonId: string,
+  quiz: UpsertQuizInput,
+): Promise<ActionState> {
+  const result = await change('Could not save the quiz. Try again.', () =>
+    apiFetch(`/instructor/lessons/${encodeURIComponent(lessonId)}/quiz`, {
+      method: 'POST',
+      body: JSON.stringify(quiz),
+    }),
+  );
   revalidatePath(`/instructor/courses/${courseId}`);
   return result;
 }

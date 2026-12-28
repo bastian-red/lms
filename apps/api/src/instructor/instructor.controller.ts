@@ -118,6 +118,12 @@ export class InstructorController {
     return this.instructor.uploadVideo(user.id, lessonId, file);
   }
 
+  /** The one place the answer key is sent: to the course's own instructor. */
+  @Get('lessons/:lessonId/quiz')
+  quiz(@Param('lessonId') lessonId: string, @CurrentUser() user: CurrentUserInfo) {
+    return this.instructor.quiz(user.id, lessonId);
+  }
+
   @Post('lessons/:lessonId/quiz')
   upsertQuiz(
     @Param('lessonId') lessonId: string,

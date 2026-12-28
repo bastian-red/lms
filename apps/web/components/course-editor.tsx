@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import {
@@ -87,7 +88,7 @@ export function CourseEditor({
               </span>
             </header>
             {module.lessons.map((lesson) => (
-              <LessonRow key={lesson.id} lesson={lesson} apiBaseUrl={apiBaseUrl} tokens={tokens} />
+              <LessonRow key={lesson.id} courseId={course.id} lesson={lesson} apiBaseUrl={apiBaseUrl} tokens={tokens} />
             ))}
             <NewLesson courseId={course.id} module={module} />
           </section>
@@ -139,10 +140,12 @@ function PublishControl({ course }: { course: Course }) {
 }
 
 function LessonRow({
+  courseId,
   lesson,
   apiBaseUrl,
   tokens,
 }: {
+  courseId: string;
   lesson: Lesson;
   apiBaseUrl: string;
   tokens: TokenSource;
@@ -195,11 +198,20 @@ function LessonRow({
           />
         </>
       ) : (
-        <p className="job-line">
-          {lesson.quiz
-            ? `${lesson.quiz._count.questions} questions`
-            : 'No questions yet. Students cannot finish the course until it has some.'}
-        </p>
+        <>
+          <p className="job-line">
+            {lesson.quiz
+              ? `${lesson.quiz._count.questions} ${lesson.quiz._count.questions === 1 ? 'question' : 'questions'}`
+              : 'No questions yet. Students cannot finish the course until it has some.'}
+          </p>
+          <Link
+            className="btn"
+            href={`/instructor/courses/${courseId}/lessons/${lesson.id}/quiz`}
+            aria-label={`${lesson.quiz ? 'Edit' : 'Write'} the questions of ${lesson.title}`}
+          >
+            {lesson.quiz ? 'Edit the questions' : 'Write the questions'}
+          </Link>
+        </>
       )}
     </div>
   );

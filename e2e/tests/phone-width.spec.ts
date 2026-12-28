@@ -33,6 +33,18 @@ test('the instructor pages fit a phone', async ({ page }) => {
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
 });
 
+test('the quiz editor fits a phone', async ({ page }) => {
+  await signIn(page, INSTRUCTOR);
+  await page.goto('/instructor');
+  await page.getByRole('link', { name: 'Adaptive Video Streaming' }).click();
+  await page
+    .getByRole('link', { name: /^Edit the questions/ })
+    .first()
+    .click();
+  await expect(page.getByLabel('Choice 1', { exact: true }).first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
 test('the admin page fits a phone', async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto('/admin');

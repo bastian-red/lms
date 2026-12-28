@@ -235,11 +235,12 @@ export const upsertQuizSchema = z.object({
     .array(
       z.object({
         kind: z.enum(['SINGLE', 'MULTI', 'TRUE_FALSE', 'SHORT_TEXT']),
-        prompt: z.string().trim().min(1).max(1_000),
+        prompt: z.string().trim().min(1, 'Write the question.').max(1_000),
         points: z.number().int().min(1).max(20).default(1),
-        acceptedAnswers: z.array(z.string().max(200)).max(20).default([]),
+        // Trimmed and not empty: a blank one matches nothing a student can send.
+        acceptedAnswers: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
         choices: z
-          .array(z.object({ label: z.string().trim().min(1).max(300), isCorrect: z.boolean() }))
+          .array(z.object({ label: z.string().trim().min(1, 'Every choice needs some text.').max(300), isCorrect: z.boolean() }))
           .max(10)
           .default([]),
       }),

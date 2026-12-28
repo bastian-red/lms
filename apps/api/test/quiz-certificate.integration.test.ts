@@ -106,6 +106,74 @@ describe('quizzes and certificates', () => {
     });
   });
 
+  describe('writing a quiz', () => {
+    let owner: string;
+    let lessonId: string;
+    const path = () => `/instructor/lessons/${lessonId}/quiz`;
+    const save = (accepted: string[], bearer = owner) =>
+      api<{ message: string }>(path(), {
+        method: 'POST',
+        token: bearer,
+        body: JSON.stringify({
+          title: 'Check',
+          passingScore: 50,
+          questions: [{ kind: 'SHORT_TEXT', prompt: 'Capital of France?', acceptedAnswers: accepted }],
+        }),
+      });
+
+    beforeAll(async () => {
+      const course = await prisma.course.findUniqueOrThrow({
+        where: { id: fixture.courseId },
+        select: { instructorId: true, modules: { select: { id: true }, take: 1 } },
+      });
+      owner = serviceToken(course.instructorId, 'grace@lms.local', 'INSTRUCTOR');
+      const lesson = await prisma.lesson.create({
+        data: { moduleId: course.modules[0]!.id, title: 'Written', kind: 'QUIZ', position: 990 },
+      });
+      lessonId = lesson.id;
+    });
+
+    // Another lesson in the course would change what its certificate asks for.
+    afterAll(async () => {
+      await prisma.lesson.delete({ where: { id: lessonId } });
+    });
+
+    it('gives the answers back to the author, and to nobody else', async () => {
+      expect((await api<{ quiz: null }>(path(), { token: owner })).body.quiz).toBeNull();
+      expect((await save([' Paris '])).status).toBe(201);
+      const read = await api<{ quiz: { questions: { acceptedAnswers: string[] }[] } }>(path(), {
+        token: owner,
+      });
+      expect(read.body.quiz.questions[0]!.acceptedAnswers).toEqual(['Paris']);
+
+      const stranger = serviceToken(fixture.studentId, 'ada@lms.local', 'INSTRUCTOR');
+      for (const bearer of [token, stranger]) {
+        const refused = await api(path(), { token: bearer });
+        expect(refused.status).toBe(403);
+        expect(refused.text).not.toContain('Paris');
+      }
+    });
+
+    it('refuses a written answer nobody could match', async () => {
+      expect((await save(['   '])).status).toBe(400);
+      expect((await save([])).status).toBe(400);
+    });
+
+    it('does not grade answers to questions that were replaced meanwhile', async () => {
+      await save(['Paris']);
+      const open = await api<{ quiz: StudentQuiz }>(`/lessons/${lessonId}/playback`, { token });
+      const questionId = open.body.quiz.questions[0]!.id;
+      await save(['Paris']);
+      const sent = await api(`/lessons/${lessonId}/quiz`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ answers: [{ questionId, text: 'Paris' }] }),
+      });
+      expect(sent.status).toBe(409);
+      expect(await prisma.quizAttempt.count({ where: { quiz: { lessonId } } })).toBe(0);
+    });
+  });
+
   describe('property 5: a certificate means the course was finished', () => {
     /** Answer every seeded quiz correctly, using the server-side key. */
     async function passEveryQuiz(): Promise<void> {

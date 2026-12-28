@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/bastian-red/lms/actions/workflows/ci.yml/badge.svg)](https://github.com/bastian-red/lms/actions/workflows/ci.yml)
 
-An online learning platform: courses, HLS video lessons, quizzes, PDF certificates
-and an instructor dashboard.
+An online learning platform: courses, HLS video lessons, quizzes with their own editor,
+PDF certificates and an instructor dashboard.
 
 The interesting part is not the CRUD. It is that **the video is genuinely
 unplayable by anyone who is not currently enrolled**, and that **progress cannot
@@ -162,11 +162,11 @@ accepts uploads and silently never produces a lesson.
 ## Tests
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test    # gate: 414 unit tests, no DB, no network, <5s
+pnpm lint && pnpm typecheck && pnpm test    # gate: 438 unit tests, no DB, no network, <5s
 node scripts/env-contract.mjs               # gate: turbo.json vs .env.example vs what the code reads
 ./scripts/dev-smoke.sh                      # boots `pnpm dev` and asserts the course page renders
-./scripts/integration.sh                    # 60 tests against real Postgres + Redis + ffmpeg
-./scripts/e2e.sh                            # 79 Playwright tests × chromium + firefox
+./scripts/integration.sh                    # 63 tests against real Postgres + Redis + ffmpeg
+./scripts/e2e.sh                            # 84 Playwright tests × chromium + firefox
 ./scripts/a11y-baseline.sh                  # record an accessibility baseline to /tmp
 ```
 

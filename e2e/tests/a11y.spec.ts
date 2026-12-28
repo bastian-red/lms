@@ -111,6 +111,16 @@ const ROUTES: RouteCase[] = [
       await expect(page.getByTestId('roster')).toBeVisible();
     },
   },
+  {
+    name: 'quiz editor',
+    path: '/instructor',
+    as: INSTRUCTOR,
+    prepare: async (page) => {
+      await page.getByRole('link', { name: /Adaptive Video Streaming/i }).click();
+      await page.getByRole('link', { name: /^Edit the questions/ }).first().click();
+      await expect(page.getByRole('button', { name: 'Save quiz' })).toBeVisible();
+    },
+  },
   { name: 'admin', path: '/admin', as: ADMIN },
   { name: 'not found', path: '/nothing-here' },
 ];

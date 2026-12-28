@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { isSecondsWatchedViolation } from '@lms/db';
 import {
   applyHeartbeat,
@@ -214,6 +214,12 @@ export class LearningService {
     if (!quizRow) throw new NotFoundException('This lesson has no quiz');
 
     const quiz = toGradableQuiz(quizRow);
+    // Saving a quiz replaces its questions. Graded against the new ones, answers to the old
+    // ones would all be wrong, and the student would be told so.
+    const known = new Set(quiz.questions.map((question) => question.id));
+    if (submission.answers.some((answer) => !known.has(answer.questionId))) {
+      throw new ConflictException('This quiz changed while it was open');
+    }
     const result = gradeAttempt(quiz, submission.answers);
 
     const attempt = await this.prisma.$transaction(async (tx) => {
