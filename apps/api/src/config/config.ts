@@ -12,6 +12,13 @@ export interface RateLimits {
    * wrong fix: the media routes are separated instead.
    */
   media: number;
+  /**
+   * Public reads the web app makes on its server to render a page. All visitors arrive from
+   * that one address, so the global budget would be shared by the whole site.
+   */
+  page: number;
+  /** Reads on a signed-in route, per user and not per IP. */
+  user: number;
 }
 
 export interface AppConfig {
@@ -62,10 +69,15 @@ export function rateLimitsFromEnv(env: NodeJS.ProcessEnv = process.env): RateLim
     global: intFromEnv(env.RATE_LIMIT_GLOBAL, 120),
     auth: intFromEnv(env.RATE_LIMIT_AUTH, 5),
     media: intFromEnv(env.RATE_LIMIT_MEDIA, 2_000),
+    page: intFromEnv(env.RATE_LIMIT_PAGE, 600),
+    user: intFromEnv(env.RATE_LIMIT_USER, 300),
   };
 }
 
 export const RATE_LIMITS = rateLimitsFromEnv();
+
+/** For `@Throttle` on the public reads behind a page. */
+export const PAGE_RATE_LIMIT = { default: { limit: RATE_LIMITS.page, ttl: 60_000 } };
 
 /**
  * Fails fast on a missing AUTH_SECRET rather than booting with a weak one.

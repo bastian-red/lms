@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { CertificateSummary, CertificateVerification } from '@lms/shared';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser, type CurrentUserInfo } from '../auth/current-user.decorator';
+import { PAGE_RATE_LIMIT } from '../config/config';
 import { CertificatesService } from './certificates.service';
 
 @Controller()
@@ -63,11 +64,11 @@ export class CertificatesController {
    * Public verification. No auth: the whole point of a serial on a printed
    * certificate is that a stranger can check it.
    *
-   * Rate limited harder than the global budget because it is the one endpoint
-   * where guessing has a payoff. Combined with a 58-bit serial, brute force is
-   * not on the table.
+   * The page is rendered on the web server, so its budget is shared by everybody
+   * who checks one. The 58-bit serial is what stops guessing: at 600 tries a
+   * minute, going through all of them takes about 900 million years.
    */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(PAGE_RATE_LIMIT)
   @Get('verify/:serial')
   verify(@Param('serial') serial: string): Promise<CertificateVerification> {
     return this.certificates.verify(serial);

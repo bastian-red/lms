@@ -21,6 +21,22 @@ export interface AuthedRequest extends Request {
   user?: { id: string; email: string; role: Role };
 }
 
+/** The payload behind an Authorization header, or null when the token does not verify. */
+export function readServiceToken(
+  header: string | undefined,
+  secret: string,
+): ServiceTokenPayload | null {
+  if (!header?.startsWith('Bearer ')) return null;
+  try {
+    const payload = jwt.verify(header.slice('Bearer '.length), secret, {
+      algorithms: ['HS256'],
+    }) as ServiceTokenPayload;
+    return payload.sub ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Verifies the short-lived HS256 service token the web app mints from the shared
  * AUTH_SECRET, and attaches the user to the request.
@@ -43,22 +59,16 @@ export class AuthGuard implements CanActivate {
     if (!header?.startsWith('Bearer ')) {
       throw new UnauthorizedException('Missing bearer token');
     }
-    try {
-      const payload = jwt.verify(header.slice('Bearer '.length), this.config.authSecret, {
-        algorithms: ['HS256'],
-      }) as ServiceTokenPayload;
-      if (!payload.sub) throw new Error('token has no subject');
-      request.user = {
-        id: payload.sub,
-        email: payload.email,
-        // An unrecognised or missing role is treated as a student. Defaulting
-        // the other way would turn a malformed token into an admin.
-        role: ROLES.includes(payload.role) ? payload.role : 'STUDENT',
-      };
-      return true;
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
+    const payload = readServiceToken(header, this.config.authSecret);
+    if (!payload) throw new UnauthorizedException('Invalid token');
+    request.user = {
+      id: payload.sub,
+      email: payload.email,
+      // An unrecognised or missing role is treated as a student. Defaulting
+      // the other way would turn a malformed token into an admin.
+      role: ROLES.includes(payload.role) ? payload.role : 'STUDENT',
+    };
+    return true;
   }
 }
 
@@ -81,19 +91,13 @@ export class OptionalAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
     const header = request.headers.authorization;
     if (!header?.startsWith('Bearer ')) return true;
-    try {
-      const payload = jwt.verify(header.slice('Bearer '.length), this.config.authSecret, {
-        algorithms: ['HS256'],
-      }) as ServiceTokenPayload;
-      if (!payload.sub) throw new Error('token has no subject');
-      request.user = {
-        id: payload.sub,
-        email: payload.email,
-        role: ROLES.includes(payload.role) ? payload.role : 'STUDENT',
-      };
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
+    const payload = readServiceToken(header, this.config.authSecret);
+    if (!payload) throw new UnauthorizedException('Invalid token');
+    request.user = {
+      id: payload.sub,
+      email: payload.email,
+      role: ROLES.includes(payload.role) ? payload.role : 'STUDENT',
+    };
     return true;
   }
 }

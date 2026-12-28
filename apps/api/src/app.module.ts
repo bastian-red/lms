@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
@@ -8,6 +8,7 @@ import { AuthController } from './auth/auth.controller';
 import { AuthGuard, OptionalAuthGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
 import { RolesGuard } from './auth/roles.guard';
+import { UserThrottlerGuard } from './auth/user-throttler.guard';
 import { CatalogController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
 import { CertificatesController } from './certificates/certificates.controller';
@@ -49,7 +50,7 @@ import { RedisService } from './redis/redis.service';
     AdminController,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
     AuthGuard,
     OptionalAuthGuard,
     RolesGuard,

@@ -162,7 +162,7 @@ accepts uploads and silently never produces a lesson.
 ## Tests
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test    # gate: 409 unit tests, no DB, no network, <5s
+pnpm lint && pnpm typecheck && pnpm test    # gate: 414 unit tests, no DB, no network, <5s
 node scripts/env-contract.mjs               # gate: turbo.json vs .env.example vs what the code reads
 ./scripts/dev-smoke.sh                      # boots `pnpm dev` and asserts the course page renders
 ./scripts/integration.sh                    # 55 tests against real Postgres + Redis + ffmpeg
@@ -329,6 +329,12 @@ only), ffmpeg, hls.js, Recharts, pdfkit, Auth.js v5.
 The web server mints a five-minute HS256 service token from the shared
 `AUTH_SECRET`, and that is the only thing that crosses between them — so the API
 has no session store, no cookie parsing and no CSRF surface.
+
+**Rate limits.** Pages are rendered on the web server, so everybody reaches the API from one
+address. A signed-in person is therefore counted by their verified token
+(`RATE_LIMIT_USER`, 300 reads a minute), and the public reads behind a page have a wide budget
+per address (`RATE_LIMIT_PAGE`, 600). Sign-up and login allow 5 a minute per address, and every
+write keeps the global 120.
 
 **Backend is CommonJS.** NestJS resolves constructor dependencies from the type
 metadata `emitDecoratorMetadata` writes at compile time, and an `import type`

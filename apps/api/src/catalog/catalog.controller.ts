@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type {
   CourseDetail,
   CourseSummary,
@@ -14,6 +15,7 @@ import { CurrentUser, type CurrentUserInfo } from '../auth/current-user.decorato
 import type { AuthedRequest } from '../auth/auth.guard';
 import { Req } from '@nestjs/common';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { PAGE_RATE_LIMIT } from '../config/config';
 import { EnrollmentService } from '../enrollment/enrollment.service';
 import { LearningService } from '../learning/learning.service';
 import { CatalogService } from './catalog.service';
@@ -27,6 +29,7 @@ export class CatalogController {
     private readonly learning: LearningService,
   ) {}
 
+  @Throttle(PAGE_RATE_LIMIT)
   @Get('courses')
   list(): Promise<CourseSummary[]> {
     return this.catalog.listPublished();
@@ -39,6 +42,7 @@ export class CatalogController {
    * The alternative — two endpoints, or an unauthenticated call plus a second
    * one for progress — would mean the page renders in two stages and flickers.
    */
+  @Throttle(PAGE_RATE_LIMIT)
   @UseGuards(OptionalAuthGuard)
   @Get('courses/:slug')
   detail(@Param('slug') slug: string, @Req() request: AuthedRequest): Promise<CourseDetail> {
